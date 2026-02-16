@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/",
-        destination: "/sign-up",
+        destination: "/products",
         permanent: false,
       },
     ];

@@ -1,5 +1,6 @@
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/products/product-card";
+import { RandomFillCartButton } from "@/components/products/random-fill-cart-button";
 
 export default async function ProductsPage() {
   const supabase = await createSupabaseServer();
@@ -21,7 +22,12 @@ export default async function ProductsPage() {
 
   return (
     <div className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-bold mb-6">Products</h1>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold">Products</h1>
+        {products && products.length > 0 && (
+          <RandomFillCartButton products={products.map((p) => ({ id: p.id, name: p.name }))} />
+        )}
+      </div>
       {!products || products.length === 0 ? (
         <p className="text-muted-foreground">No products available.</p>
       ) : (

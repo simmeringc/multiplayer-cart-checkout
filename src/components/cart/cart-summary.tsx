@@ -1,21 +1,54 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Clock, Lock, Loader2 } from "lucide-react";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { formatPrice } from "@/lib/utils/format";
+import { useCreateCheckout, useCheckoutStatus } from "@/hooks/useCheckout";
+import { CountdownTimer } from "@/components/checkout/countdown-timer";
 import type { CartItem } from "@/hooks/useCart";
 
 interface CartSummaryProps {
   items: CartItem[];
+  orgId: string;
+  isLocked?: boolean;
+  lockedByName?: string | null;
 }
 
-export function CartSummary({ items }: CartSummaryProps) {
+export function CartSummary({ items, orgId, isLocked, lockedByName }: CartSummaryProps) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const createCheckout = useCreateCheckout();
+  const { data: checkoutStatus } = useCheckoutStatus(orgId);
+
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const totalAmount = items.reduce(
     (sum, item) => sum + item.products.price * item.quantity,
     0
   );
+
+  const isCheckoutActive = checkoutStatus?.active === true && !createCheckout.isSuccess;
+  const checkoutUserName = isCheckoutActive
+    ? [checkoutStatus.user?.first_name, checkoutStatus.user?.last_name].filter(Boolean).join(" ") || "Someone"
+    : null;
+
+  async function handleCheckout() {
+    try {
+      await createCheckout.mutateAsync();
+      router.push("/checkout");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to start checkout.";
+      toast.error(message);
+    }
+  }
+
+  function handleCheckoutExpired() {
+    queryClient.invalidateQueries({ queryKey: ["checkout", "status", orgId] });
+  }
 
   return (
     <Card>
@@ -33,9 +66,54 @@ export function CartSummary({ items }: CartSummaryProps) {
           <span>{formatPrice(totalAmount)}</span>
         </div>
       </CardContent>
+      {isLocked && (
+        <CardContent className="pt-0">
+          <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm dark:border-blue-800 dark:bg-blue-950">
+            <div className="flex items-center gap-2 mb-1">
+              <Lock className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              <span className="font-medium text-blue-800 dark:text-blue-200">
+                Cart is locked
+              </span>
+            </div>
+            <p className="text-blue-700 dark:text-blue-300">
+              Locked by {lockedByName || "someone"}. Unlock to make changes.
+            </p>
+          </div>
+        </CardContent>
+      )}
+      {isCheckoutActive && checkoutStatus.order?.expires_at && (
+        <CardContent className="pt-0">
+          <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950">
+            <div className="flex items-center gap-2 mb-1">
+              <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <span className="font-medium text-amber-800 dark:text-amber-200">
+                Checkout in progress
+              </span>
+            </div>
+            <p className="text-amber-700 dark:text-amber-300">
+              {checkoutUserName} is checking out. Expires in{" "}
+              <CountdownTimer
+                expiresAt={checkoutStatus.order.expires_at}
+                onExpired={handleCheckoutExpired}
+              />
+            </p>
+          </div>
+        </CardContent>
+      )}
       <CardFooter>
-        <Button className="w-full" disabled title="Coming soon">
-          Proceed to Checkout
+        <Button
+          className="w-full"
+          disabled={createCheckout.isPending || createCheckout.isSuccess || items.length === 0 || isCheckoutActive}
+          onClick={handleCheckout}
+        >
+          {(createCheckout.isPending || createCheckout.isSuccess) ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Processing...
+            </>
+          ) : (
+            "Proceed to Checkout"
+          )}
         </Button>
       </CardFooter>
     </Card>

@@ -7,7 +7,7 @@ export default function SignUpPage() {
         <h1 className="text-3xl font-bold tracking-tight">Cart & Order Flow Prototype</h1>
         <p className="mt-2 text-muted-foreground">Sign in to use.</p>
       </div>
-      <SignUp />
+      <SignUp forceRedirectUrl="/products" />
       <p className="text-sm text-muted-foreground">
         Code available @{" "}
         <a

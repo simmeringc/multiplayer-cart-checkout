@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { ShoppingCart, Check, Package, Minus, Plus, Loader2 } from "lucide-react";
+import { ShoppingCart, Check, Package, Minus, Plus, Loader2, Lock } from "lucide-react";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useAddToCart } from "@/hooks/useCart";
+import { useAddToCart, useCart } from "@/hooks/useCart";
 import { useOrg } from "@/hooks/useOrg";
 import { formatPrice } from "@/lib/utils/format";
 
@@ -21,6 +21,8 @@ export function ProductCard({ id, name, description, price, imageUrl }: ProductC
   const { userId } = useAuth();
   const { data: org } = useOrg(userId);
   const addToCart = useAddToCart(org?.id);
+  const { data: cart } = useCart(org?.id);
+  const isCartLocked = cart?.locked_by != null;
   const [quantity, setQuantity] = useState(1);
   const [showAdded, setShowAdded] = useState(false);
 
@@ -68,7 +70,7 @@ export function ProductCard({ id, name, description, price, imageUrl }: ProductC
             size="icon"
             className="h-8 w-8"
             onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            disabled={quantity <= 1 || addToCart.isPending}
+            disabled={quantity <= 1 || addToCart.isPending || isCartLocked}
           >
             <Minus className="h-3 w-3" />
           </Button>
@@ -78,17 +80,22 @@ export function ProductCard({ id, name, description, price, imageUrl }: ProductC
             size="icon"
             className="h-8 w-8"
             onClick={() => setQuantity((q) => q + 1)}
-            disabled={addToCart.isPending}
+            disabled={addToCart.isPending || isCartLocked}
           >
             <Plus className="h-3 w-3" />
           </Button>
         </div>
         <Button
           onClick={handleAddToCart}
-          disabled={showAdded || !org?.id}
+          disabled={showAdded || !org?.id || isCartLocked}
           className="w-full"
         >
-          {showAdded ? (
+          {isCartLocked ? (
+            <>
+              <Lock className="mr-2 h-4 w-4" />
+              Cart is locked
+            </>
+          ) : showAdded ? (
             <>
               <Check className="mr-2 h-4 w-4" />
               Added!

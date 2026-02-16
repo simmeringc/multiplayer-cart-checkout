@@ -52,7 +52,19 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ ...cart, cart_items: cartItems || [] });
+    let locked_by_user: { first_name: string | null; last_name: string | null } | null = null;
+
+    if (cart.locked_by) {
+      const { data: lockUser } = await supabase
+        .from("users")
+        .select("first_name, last_name")
+        .eq("id", cart.locked_by)
+        .single();
+
+      locked_by_user = lockUser ?? { first_name: "Unknown", last_name: null };
+    }
+
+    return NextResponse.json({ ...cart, locked_by_user, cart_items: cartItems || [] });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Internal server error";
     return NextResponse.json({ error: message }, { status: 500 });

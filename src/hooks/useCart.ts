@@ -26,6 +26,7 @@ export interface Cart {
   org_id: string;
   locked_by: string | null;
   locked_at: string | null;
+  locked_by_user: { first_name: string | null; last_name: string | null } | null;
   created_at: string;
   updated_at: string;
   cart_items: CartItem[];
@@ -186,6 +187,50 @@ export function useRemoveCartItem(orgId: string | null | undefined) {
         queryClient.setQueryData<Cart>(["cart", orgId], {
           ...previousCart,
           cart_items: previousCart.cart_items.filter((item) => item.id !== itemId),
+        });
+      }
+
+      return { previousCart };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousCart) {
+        queryClient.setQueryData(["cart", orgId], context.previousCart);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["cart", orgId] });
+    },
+  });
+}
+
+export function useToggleCartLock(orgId: string | null | undefined) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (locked: boolean) => {
+      const res = await fetch("/api/cart/lock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locked }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to toggle cart lock");
+      }
+
+      return res.json() as Promise<Cart>;
+    },
+    onMutate: async (locked) => {
+      await queryClient.cancelQueries({ queryKey: ["cart", orgId] });
+      const previousCart = queryClient.getQueryData<Cart>(["cart", orgId]);
+
+      if (previousCart) {
+        queryClient.setQueryData<Cart>(["cart", orgId], {
+          ...previousCart,
+          locked_by: locked ? "optimistic" : null,
+          locked_at: locked ? new Date().toISOString() : null,
+          locked_by_user: locked ? previousCart.locked_by_user : null,
         });
       }
 

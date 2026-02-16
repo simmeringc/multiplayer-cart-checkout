@@ -2,7 +2,6 @@ import { Webhook } from "svix";
 import { headers } from "next/headers";
 import { WebhookEvent } from "@clerk/nextjs/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { DEFAULT_ORG_ID } from "@/lib/constants";
 
 export async function POST(req: Request) {
   const WEBHOOK_SECRET = process.env.CLERK_WEBHOOK_SECRET!;
@@ -52,16 +51,23 @@ export async function POST(req: Request) {
       return new Response("Database sync failed", { status: 500 });
     }
 
-    // Auto-join default org on user creation
+    // Create a personal org for new users so testers don't share carts
     if (evt.type === "user.created") {
-      await supabaseAdmin.from("organization_members").upsert(
-        {
-          organization_id: DEFAULT_ORG_ID,
+      const orgName = [first_name, last_name].filter(Boolean).join(" ") || email_addresses[0]?.email_address || "My Org";
+
+      const { data: org } = await supabaseAdmin
+        .from("organizations")
+        .insert({ name: `${orgName}'s Org` })
+        .select("id")
+        .single();
+
+      if (org) {
+        await supabaseAdmin.from("organization_members").insert({
+          organization_id: org.id,
           user_id: user.id,
-          role: "member",
-        },
-        { onConflict: "organization_id,user_id" }
-      );
+          role: "admin",
+        });
+      }
     }
   }
 

@@ -2,7 +2,11 @@ import { auth } from "@clerk/nextjs/server";
 import { getUserOrgId } from "@/lib/supabase/helpers";
 import { CartContent } from "@/components/cart/cart-content";
 
-export default async function CartPage() {
+export default async function CartPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ cancelled_order?: string }>;
+}) {
   const { userId } = await auth();
 
   if (!userId) {
@@ -27,10 +31,12 @@ export default async function CartPage() {
     );
   }
 
+  const { cancelled_order: cancelledOrderId } = await searchParams;
+
   return (
-    <div className="mx-auto max-w-4xl p-8">
+    <div className="mx-auto max-w-6xl p-8">
       <h1 className="text-2xl font-bold mb-6">Cart</h1>
-      <CartContent orgId={orgId} />
+      <CartContent orgId={orgId} cancelledOrderId={cancelledOrderId} />
     </div>
   );
 }

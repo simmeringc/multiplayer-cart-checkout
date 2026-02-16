@@ -8,3 +8,7 @@ export const addToCartSchema = z.object({
 export const updateCartItemSchema = z.object({
   quantity: z.number().int().min(0),
 });
+
+export const toggleCartLockSchema = z.object({
+  locked: z.boolean(),
+});
