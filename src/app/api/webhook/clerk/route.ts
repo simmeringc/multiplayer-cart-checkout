@@ -2,6 +2,7 @@ import { Webhook } from "svix";
 import { headers } from "next/headers";
 import { WebhookEvent } from "@clerk/nextjs/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { DEFAULT_ORG_ID } from "@/lib/constants";
 
 export async function POST(req: Request) {
   const WEBHOOK_SECRET = process.env.CLERK_WEBHOOK_SECRET!;
@@ -33,18 +34,34 @@ export async function POST(req: Request) {
   if (evt.type === "user.created" || evt.type === "user.updated") {
     const { id, email_addresses, first_name, last_name } = evt.data;
 
-    const { error } = await supabaseAdmin.from("users").upsert(
-      {
-        clerk_id: id,
-        email: email_addresses[0]?.email_address,
-        first_name,
-        last_name,
-      },
-      { onConflict: "clerk_id" }
-    );
+    const { data: user, error } = await supabaseAdmin
+      .from("users")
+      .upsert(
+        {
+          clerk_id: id,
+          email: email_addresses[0]?.email_address,
+          first_name,
+          last_name,
+        },
+        { onConflict: "clerk_id" }
+      )
+      .select("id")
+      .single();
 
-    if (error) {
+    if (error || !user) {
       return new Response("Database sync failed", { status: 500 });
+    }
+
+    // Auto-join default org on user creation
+    if (evt.type === "user.created") {
+      await supabaseAdmin.from("organization_members").upsert(
+        {
+          organization_id: DEFAULT_ORG_ID,
+          user_id: user.id,
+          role: "member",
+        },
+        { onConflict: "organization_id,user_id" }
+      );
     }
   }
 
