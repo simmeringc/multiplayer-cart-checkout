@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 
 interface CountdownTimerProps {
@@ -8,51 +8,38 @@ interface CountdownTimerProps {
   onExpired: () => void;
 }
 
-function formatTime(totalSeconds: number): string {
+export function formatTime(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-function getRemainingSeconds(expiresAt: string): number {
-  return Math.max(0, Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000));
+export function getRemainingSeconds(expiresAt: string, now: number): number {
+  return Math.max(0, Math.floor((new Date(expiresAt).getTime() - now) / 1000));
 }
 
 export function CountdownTimer({ expiresAt, onExpired }: CountdownTimerProps) {
-  const [remaining, setRemaining] = useState(() => getRemainingSeconds(expiresAt));
-  const expiredRef = useRef(false);
+  const [now, setNow] = useState(() => Date.now());
   const onExpiredRef = useRef(onExpired);
-  onExpiredRef.current = onExpired;
-
-  const handleExpiry = useCallback(() => {
-    if (!expiredRef.current) {
-      expiredRef.current = true;
-      onExpiredRef.current();
-    }
-  }, []);
+  const firedForRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const initial = getRemainingSeconds(expiresAt);
-    setRemaining(initial);
-    expiredRef.current = false;
+    onExpiredRef.current = onExpired;
+  }, [onExpired]);
 
-    if (initial <= 0) {
-      handleExpiry();
-      return;
-    }
-
-    const interval = setInterval(() => {
-      const secs = getRemainingSeconds(expiresAt);
-      setRemaining(secs);
-
-      if (secs <= 0) {
-        clearInterval(interval);
-        handleExpiry();
-      }
-    }, 1000);
-
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
-  }, [expiresAt, handleExpiry]);
+  }, []);
+
+  const remaining = getRemainingSeconds(expiresAt, now);
+
+  useEffect(() => {
+    if (remaining <= 0 && firedForRef.current !== expiresAt) {
+      firedForRef.current = expiresAt;
+      onExpiredRef.current();
+    }
+  }, [remaining, expiresAt]);
 
   const isUrgent = remaining <= 60;
 
