@@ -1,9 +1,14 @@
+import { redirect } from "next/navigation";
 import { createSupabaseServer } from "@/lib/supabase/server";
+import { getTeamContext } from "@/lib/team/context";
 import { ProductCard } from "@/components/products/product-card";
 import { RandomFillCartButton } from "@/components/products/random-fill-cart-button";
 
 export default async function ProductsPage() {
-  const supabase = await createSupabaseServer();
+  const team = await getTeamContext();
+  if (!team) redirect("/sign-in");
+
+  const supabase = createSupabaseServer();
 
   const { data: products, error } = await supabase
     .from("products")

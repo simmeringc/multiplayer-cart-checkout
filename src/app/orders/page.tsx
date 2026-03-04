@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { auth } from "@clerk/nextjs/server";
 import { ClipboardList } from "lucide-react";
 import { createSupabaseServer } from "@/lib/supabase/server";
-import { getUserOrgId } from "@/lib/supabase/helpers";
+import { getTeamContext } from "@/lib/team/context";
 import {
   Table,
   TableBody,
@@ -16,24 +15,18 @@ import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { formatPrice } from "@/lib/utils/format";
 
 export default async function OrdersPage() {
-  const { userId } = await auth();
+  const team = await getTeamContext();
 
-  if (!userId) {
+  if (!team) {
     redirect("/sign-in");
   }
 
-  const orgId = await getUserOrgId(userId);
-
-  if (!orgId) {
-    redirect("/products");
-  }
-
-  const supabase = await createSupabaseServer();
+  const supabase = createSupabaseServer();
 
   const { data: orders } = await supabase
     .from("orders")
-    .select("id, status, total_amount, created_at, created_by, users(first_name, last_name), order_items(id)")
-    .eq("org_id", orgId)
+    .select("id, status, total_amount, created_at, created_by, users:users!orders_created_by_fkey(first_name, last_name), order_items(quantity)")
+    .eq("org_id", team.orgId)
     .order("created_at", { ascending: false });
 
   if (!orders || orders.length === 0) {
@@ -42,7 +35,7 @@ export default async function OrdersPage() {
         <h1 className="text-2xl font-bold mb-8">Orders</h1>
         <div className="text-center py-12">
           <ClipboardList className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-          <p className="text-muted-foreground mb-4">No orders yet. Start shopping!</p>
+          <p className="text-muted-foreground mb-4">Your team has no orders yet.</p>
           <Link
             href="/products"
             className="text-primary underline hover:no-underline"
@@ -69,15 +62,19 @@ export default async function OrdersPage() {
         </TableHeader>
         <TableBody>
           {orders.map((order) => {
-            const user = order.users as unknown as { first_name: string | null; last_name: string | null };
-            const creatorName = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || "Unknown";
-            const itemCount = (order.order_items as { id: string }[])?.length ?? 0;
+            const creatorName =
+              [order.users?.first_name, order.users?.last_name].filter(Boolean).join(" ") || "Teammate";
+            const itemCount = order.order_items.reduce((sum, item) => sum + item.quantity, 0);
 
             return (
               <TableRow key={order.id} className="relative cursor-pointer hover:bg-muted/50">
                 <TableCell>
-                  <Link href={`/orders/${order.id}`} className="absolute inset-0" />
-                  {new Date(order.created_at!).toLocaleDateString("en-US", {
+                  <Link
+                    href={`/orders/${order.id}`}
+                    className="absolute inset-0"
+                    aria-label={`View order from ${creatorName}`}
+                  />
+                  {new Date(order.created_at).toLocaleDateString("en-US", {
                     year: "numeric",
                     month: "short",
                     day: "numeric",

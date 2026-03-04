@@ -1,21 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { ShoppingCart, Loader2 } from "lucide-react";
-import { useCart, useToggleCartLock } from "@/hooks/useCart";
+import { useCart, type CartItem, type CartProduct } from "@/hooks/useCart";
+import { useTeam } from "@/hooks/useTeam";
 import { useCheckoutStatus } from "@/hooks/useCheckout";
 import { useCartDiff } from "@/hooks/useCartDiff";
 import { useOrder } from "@/hooks/useOrders";
-import { useRealtimeCart } from "@/hooks/useRealtimeCart";
 import { CartItemRow } from "./cart-item-row";
 import { CartSummary } from "./cart-summary";
 import { CartLockToggle } from "./cart-lock-toggle";
 import { CartSnapshotPanel } from "./cart-snapshot-panel";
 import { CartDiffPanel } from "./cart-diff-panel";
-import { useFeatureFlags } from "@/lib/stores/feature-flags";
 
 interface CartContentProps {
   orgId: string;
@@ -25,31 +23,18 @@ interface CartContentProps {
 export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const showCartLock = useFeatureFlags((s) => s.cartLock);
-  const sortByPrice = useFeatureFlags((s) => s.sortByPrice);
   const { data: cart, isLoading, error } = useCart(orgId);
-  useRealtimeCart(orgId, cart?.id);
-  const toggleLock = useToggleCartLock(orgId);
-  const prevShowCartLock = useRef(showCartLock);
-
-  useEffect(() => {
-    if (prevShowCartLock.current && !showCartLock && cart?.locked_by != null) {
-      toggleLock.mutate(false);
-    }
-    prevShowCartLock.current = showCartLock;
-  }, [showCartLock, cart?.locked_by, toggleLock]);
+  const { data: team } = useTeam();
 
   const { data: checkoutStatus } = useCheckoutStatus(orgId);
-  const isCheckoutActive = checkoutStatus?.active === true;
+  const pending = checkoutStatus?.active ? checkoutStatus.order : null;
 
-  // For pending checkout: fetch order details for the snapshot panel
-  const pendingOrderId = isCheckoutActive && !cancelledOrderId
-    ? checkoutStatus.order?.id ?? null
-    : null;
+  // While a checkout is pending, show its frozen snapshot beside the live cart.
+  const pendingOrderId = pending && !cancelledOrderId ? pending.id : null;
   const { data: pendingOrderDetail } = useOrder(pendingOrderId);
 
-  // For post-cancel: fetch the diff
-  const effectiveCancelledOrderId = isCheckoutActive ? null : cancelledOrderId ?? null;
+  // After a cancel, show what teammates changed since the snapshot.
+  const effectiveCancelledOrderId = pending ? null : cancelledOrderId ?? null;
   const { data: diff } = useCartDiff(effectiveCancelledOrderId);
 
   function handleDismissDiff() {
@@ -65,24 +50,22 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
     );
   }
 
-  if (error) {
-    return <p className="text-destructive">Failed to load cart.</p>;
+  if (error || !cart) {
+    return <p className="text-destructive">Failed to load the cart.</p>;
   }
 
-  const isLocked = showCartLock && cart?.locked_by != null;
-  const lockedByName = cart?.locked_by_user
+  const isLocked = cart.locked_by != null;
+  const lockedByName = cart.locked_by_user
     ? [cart.locked_by_user.first_name, cart.locked_by_user.last_name].filter(Boolean).join(" ") || null
     : null;
+  const editingBlocked = isLocked && !cart.locked_by_me;
 
-  const items = (cart?.cart_items ?? [])
-    .filter((item) => item.products && Object.keys(item.products).length > 0)
-    .sort((a, b) => sortByPrice
-      ? (b.products.price * b.quantity) - (a.products.price * a.quantity)
-      : a.products.name.localeCompare(b.products.name)
-    );
+  const items = cart.cart_items
+    .filter((item): item is CartItem & { products: CartProduct } => item.products != null)
+    .sort((a, b) => a.products.name.localeCompare(b.products.name));
 
   // Determine visual state
-  const showSnapshot = isCheckoutActive && !cancelledOrderId && !!pendingOrderDetail;
+  const showSnapshot = !!pendingOrderId && !!pendingOrderDetail;
   const showDiffPanel = !!effectiveCancelledOrderId && !!diff;
 
   // Empty cart state (only if not in snapshot mode)
@@ -91,7 +74,7 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
       <div className="space-y-6">
         <div className="text-center py-12">
           <ShoppingCart className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-          <p className="text-muted-foreground mb-4">Your cart is empty.</p>
+          <p className="text-muted-foreground mb-4">The team cart is empty.</p>
           <Link
             href="/products"
             className="text-primary underline hover:no-underline"
@@ -109,16 +92,16 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
   // Cart items list (shared across layouts)
   const cartItemsList = (
     <div>
-      {showCartLock && (
-        <div className="mb-4">
-          <CartLockToggle
-            orgId={orgId}
-            isLocked={isLocked}
-            lockedByName={lockedByName}
-            lockedAt={cart?.locked_at ?? null}
-          />
-        </div>
-      )}
+      <div className="mb-4">
+        <CartLockToggle
+          orgId={orgId}
+          isLocked={isLocked}
+          lockedByMe={cart.locked_by_me}
+          lockedByName={lockedByName}
+          lockedAt={cart.locked_at}
+          isAdmin={team?.me.role === "admin"}
+        />
+      </div>
       <div>
         {items.map((item) => (
           <CartItemRow
@@ -129,7 +112,7 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
             productImageUrl={item.products.image_url}
             quantity={item.quantity}
             orgId={orgId}
-            locked={isLocked}
+            locked={editingBlocked}
           />
         ))}
       </div>
@@ -142,7 +125,7 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
         <div className="space-y-6">
           {cartItemsList}
-          <CartSummary items={items} orgId={orgId} isLocked={isLocked} lockedByName={lockedByName} />
+          <CartSummary items={items} orgId={orgId} isLocked={editingBlocked} lockedByName={lockedByName} />
         </div>
         <div>
           <CartSnapshotPanel
@@ -162,7 +145,7 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
           {cartItemsList}
         </div>
         <div>
-          <CartSummary items={items} orgId={orgId} isLocked={isLocked} lockedByName={lockedByName} />
+          <CartSummary items={items} orgId={orgId} isLocked={editingBlocked} lockedByName={lockedByName} />
         </div>
       </div>
       {showDiffPanel && (

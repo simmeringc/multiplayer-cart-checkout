@@ -1,13 +1,28 @@
-import { createBrowserClient } from "@supabase/ssr";
+"use client";
 
-let client: ReturnType<typeof createBrowserClient> | null = null;
+import { useMemo } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/supabase";
+import { supabaseTokenOptions } from "./token";
 
-export function getSupabaseBrowser() {
-  if (!client) {
-    client = createBrowserClient(
+/**
+ * A browser Supabase client that authenticates as the signed-in Clerk user,
+ * so Realtime only delivers changes that row level security lets them read.
+ * One client (and one Realtime socket) per Clerk session.
+ */
+export function useSupabaseBrowser() {
+  const { sessionId, getToken } = useAuth();
+
+  return useMemo(() => {
+    if (!sessionId) return null;
+    return createClient<Database>(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+      {
+        accessToken: async () => (await getToken(supabaseTokenOptions)) ?? null,
+        auth: { persistSession: false },
+      }
     );
-  }
-  return client;
+  }, [sessionId, getToken]);
 }

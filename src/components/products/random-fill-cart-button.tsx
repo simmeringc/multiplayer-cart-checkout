@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { Shuffle, Loader2, Check } from "lucide-react";
-import { useAuth } from "@clerk/nextjs";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAddToCart } from "@/hooks/useCart";
-import { useOrg } from "@/hooks/useOrg";
+import { useTeam } from "@/hooks/useTeam";
 
 interface Product {
   id: string;
@@ -17,8 +17,7 @@ interface RandomFillCartButtonProps {
 }
 
 export function RandomFillCartButton({ products }: RandomFillCartButtonProps) {
-  const { userId } = useAuth();
-  const { data: org } = useOrg(userId);
+  const { data: org } = useTeam();
   const addToCart = useAddToCart(org?.id);
   const [filling, setFilling] = useState(false);
   const [done, setDone] = useState(false);
@@ -36,15 +35,18 @@ export function RandomFillCartButton({ products }: RandomFillCartButtonProps) {
     const shuffled = [...products].sort(() => Math.random() - 0.5);
     const picked = shuffled.slice(0, count);
 
-    // Add sequentially to avoid race conditions
-    for (const product of picked) {
-      const quantity = 1 + Math.floor(Math.random() * 5);
-      await addToCart.mutateAsync({ productId: product.id, quantity });
+    try {
+      for (const product of picked) {
+        const quantity = 1 + Math.floor(Math.random() * 5);
+        await addToCart.mutateAsync({ productId: product.id, quantity });
+      }
+      setDone(true);
+      setTimeout(() => setDone(false), 1500);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not fill the cart.");
+    } finally {
+      setFilling(false);
     }
-
-    setFilling(false);
-    setDone(true);
-    setTimeout(() => setDone(false), 1500);
   }
 
   return (
@@ -56,7 +58,7 @@ export function RandomFillCartButton({ products }: RandomFillCartButtonProps) {
       {done ? (
         <>
           <Check className="mr-2 h-4 w-4" />
-          Cart filled!
+          Cart filled
         </>
       ) : filling ? (
         <>
@@ -66,7 +68,7 @@ export function RandomFillCartButton({ products }: RandomFillCartButtonProps) {
       ) : (
         <>
           <Shuffle className="mr-2 h-4 w-4" />
-          Random Fill Cart
+          Random fill
         </>
       )}
     </Button>

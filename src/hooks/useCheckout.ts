@@ -1,76 +1,45 @@
 "use client";
 
-import { useQuery, useMutation } from "@tanstack/react-query";
-import type { CheckoutStatusResponse, CreateCheckoutResponse, CancelCheckoutResponse, ConfirmPaymentResponse } from "@/lib/schemas/checkout";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/api/client";
+import type { CheckoutStatusResponse } from "@/lib/schemas/checkout";
 
-async function fetchCheckoutStatus(): Promise<CheckoutStatusResponse> {
-  const res = await fetch("/api/checkout/status");
-  if (!res.ok) {
-    const data = await res.json();
-    throw new Error(data.error || "Failed to fetch checkout status");
-  }
-  return res.json();
-}
+export const checkoutStatusKey = (orgId: string | null | undefined) =>
+  ["checkout", "status", orgId] as const;
 
+// Kept fresh by Realtime (see useTeamRealtime); no polling.
 export function useCheckoutStatus(orgId: string | null | undefined) {
   return useQuery({
-    queryKey: ["checkout", "status", orgId],
-    queryFn: fetchCheckoutStatus,
+    queryKey: checkoutStatusKey(orgId),
+    queryFn: () => apiFetch<CheckoutStatusResponse>("/api/checkout/status"),
     enabled: !!orgId,
-    refetchInterval: 10_000,
   });
 }
 
-export function useCreateCheckout() {
+function useCheckoutAction(path: string) {
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (): Promise<CreateCheckoutResponse> => {
-      const res = await fetch("/api/checkout", {
+    mutationFn: (orderId?: string) =>
+      apiFetch<{ order_id: string }>(path, {
         method: "POST",
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to create checkout");
-      }
-
-      return res.json();
+        body: orderId ? JSON.stringify({ orderId }) : undefined,
+      }),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["checkout"] });
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
   });
+}
+
+export function useStartCheckout() {
+  return useCheckoutAction("/api/checkout/start");
 }
 
 export function useCancelCheckout() {
-  return useMutation({
-    mutationFn: async (): Promise<CancelCheckoutResponse> => {
-      const res = await fetch("/api/checkout", {
-        method: "DELETE",
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to cancel checkout");
-      }
-
-      return res.json();
-    },
-  });
+  return useCheckoutAction("/api/checkout/cancel");
 }
 
 export function useConfirmPayment() {
-  return useMutation({
-    mutationFn: async (): Promise<ConfirmPaymentResponse> => {
-      // Artificial delay for demo realism
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-
-      const res = await fetch("/api/checkout/confirm", {
-        method: "POST",
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Payment failed");
-      }
-
-      return res.json();
-    },
-  });
+  return useCheckoutAction("/api/checkout/confirm");
 }

@@ -1,6 +1,18 @@
+import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/supabase";
 
-export const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+let client: ReturnType<typeof createClient<Database>> | undefined;
+
+/**
+ * Service role client. Only used to provision users from Clerk. Created on
+ * first use so `next build` does not need the Supabase environment variables.
+ */
+export function getSupabaseAdmin() {
+  client ??= createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SECRET_KEY!,
+    { auth: { persistSession: false } }
+  );
+  return client;
+}

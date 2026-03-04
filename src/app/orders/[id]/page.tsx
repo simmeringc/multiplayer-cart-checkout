@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { auth } from "@clerk/nextjs/server";
 import { createSupabaseServer } from "@/lib/supabase/server";
-import { getUserOrgId } from "@/lib/supabase/helpers";
+import { getTeamContext } from "@/lib/team/context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,68 +13,60 @@ import {
   TableRow,
   TableFooter,
 } from "@/components/ui/table";
-import { Package } from "lucide-react";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { ReorderButton } from "@/components/orders/reorder-button";
 import { formatPrice } from "@/lib/utils/format";
+import { ProductThumb } from "@/components/products/product-thumb";
 
 export default async function OrderDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { userId } = await auth();
+  const team = await getTeamContext();
 
-  if (!userId) {
+  if (!team) {
     redirect("/sign-in");
   }
 
-  const orgId = await getUserOrgId(userId);
-
-  if (!orgId) {
-    redirect("/orders");
-  }
-
   const { id: orderId } = await params;
-  const supabase = await createSupabaseServer();
+  const supabase = createSupabaseServer();
 
   const { data: order } = await supabase
     .from("orders")
-    .select("*, users(first_name, last_name)")
+    .select(
+      "id, status, total_amount, created_at, paid_at, creator:users!orders_created_by_fkey(first_name, last_name), canceller:users!orders_cancelled_by_fkey(first_name, last_name), order_items(id, product_name, product_price, quantity, products(image_url))"
+    )
     .eq("id", orderId)
-    .single();
+    .eq("org_id", team.orgId)
+    .maybeSingle();
 
   if (!order) {
     redirect("/orders");
   }
 
-  const { data: orderItems } = await supabase
-    .from("order_items")
-    .select("*, products(image_url)")
-    .eq("order_id", order.id)
-    .order("created_at");
-
-  const items = orderItems || [];
-  const user = order.users as unknown as { first_name: string | null; last_name: string | null };
-  const creatorName = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || "Unknown";
+  const fullName = (person: { first_name: string | null; last_name: string | null } | null) =>
+    [person?.first_name, person?.last_name].filter(Boolean).join(" ") || "Teammate";
+  const items = [...order.order_items].sort((a, b) => a.product_name.localeCompare(b.product_name));
+  const creatorName = fullName(order.creator);
 
   return (
     <div className="mx-auto max-w-4xl p-8 space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Order Details</h1>
+        <h1 className="text-2xl font-bold">Order details</h1>
         <div className="flex items-center gap-3">
           <Button variant="outline" asChild>
-            <Link href="/orders">Back to Orders</Link>
+            <Link href="/orders">Back to orders</Link>
           </Button>
           {order.status === "paid" && (
-            <ReorderButton orderId={order.id} orgId={orgId} />
+            <ReorderButton orderId={order.id} />
           )}
         </div>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Order Info</CardTitle>
+          <CardTitle>Summary</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-4 text-sm">
           <div>
@@ -85,9 +76,9 @@ export default async function OrderDetailPage({
             </div>
           </div>
           <div>
-            <span className="text-muted-foreground">Order Date</span>
+            <span className="text-muted-foreground">Date</span>
             <p className="font-medium mt-1">
-              {new Date(order.created_at!).toLocaleDateString("en-US", {
+              {new Date(order.created_at).toLocaleDateString("en-US", {
                 year: "numeric",
                 month: "long",
                 day: "numeric",
@@ -98,6 +89,12 @@ export default async function OrderDetailPage({
             <span className="text-muted-foreground">Placed by</span>
             <p className="font-medium mt-1">{creatorName}</p>
           </div>
+          {order.status === "cancelled" && order.canceller && (
+            <div>
+              <span className="text-muted-foreground">Cancelled by</span>
+              <p className="font-medium mt-1">{fullName(order.canceller)}</p>
+            </div>
+          )}
           <div>
             <span className="text-muted-foreground">Total</span>
             <p className="font-medium mt-1">{formatPrice(order.total_amount)}</p>
@@ -107,34 +104,26 @@ export default async function OrderDetailPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Order Items</CardTitle>
+          <CardTitle>Items</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Product</TableHead>
-                <TableHead className="text-right">Unit Price</TableHead>
+                <TableHead className="text-right">Unit price</TableHead>
                 <TableHead className="text-right">Quantity</TableHead>
-                <TableHead className="text-right">Line Total</TableHead>
+                <TableHead className="text-right">Line total</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.map((item) => {
-                const imageUrl = (item.products as unknown as { image_url: string | null } | null)?.image_url ?? null;
+                const imageUrl = item.products?.image_url ?? null;
                 return (
                   <TableRow key={item.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md bg-muted">
-                          {imageUrl ? (
-                            <img src={imageUrl} alt={item.product_name} className="h-full w-full object-cover" />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center">
-                              <Package className="h-4 w-4 text-muted-foreground" />
-                            </div>
-                          )}
-                        </div>
+                        <ProductThumb src={imageUrl} alt={item.product_name} size={40} />
                         <span className="font-medium">{item.product_name}</span>
                       </div>
                     </TableCell>

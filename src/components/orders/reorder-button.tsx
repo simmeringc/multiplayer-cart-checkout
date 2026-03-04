@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { RefreshCw, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,18 +8,15 @@ import { useReorder } from "@/hooks/useOrders";
 
 interface ReorderButtonProps {
   orderId: string;
-  orgId: string;
 }
 
-export function ReorderButton({ orderId, orgId }: ReorderButtonProps) {
+export function ReorderButton({ orderId }: ReorderButtonProps) {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const reorder = useReorder();
 
   async function handleReorder() {
     try {
       const result = await reorder.mutateAsync(orderId);
-      queryClient.invalidateQueries({ queryKey: ["cart", orgId] });
 
       if (result.added.length > 0) {
         toast.success("Items added to cart");
@@ -36,7 +32,7 @@ export function ReorderButton({ orderId, orgId }: ReorderButtonProps) {
         reorder.reset();
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to re-order.";
+      const message = err instanceof Error ? err.message : "Could not add these items to the cart.";
       toast.error(message);
       reorder.reset();
     }
@@ -49,12 +45,12 @@ export function ReorderButton({ orderId, orgId }: ReorderButtonProps) {
       {isLoading ? (
         <>
           <Loader2 className="h-4 w-4 animate-spin" />
-          Re-ordering...
+          Adding to cart...
         </>
       ) : (
         <>
           <RefreshCw className="h-4 w-4" />
-          Re-order
+          Order again
         </>
       )}
     </Button>

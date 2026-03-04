@@ -1,47 +1,23 @@
-import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
-import { createSupabaseServer } from "@/lib/supabase/server";
-import { getUserOrgId } from "@/lib/supabase/helpers";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { jsonError, withTeam } from "@/lib/api/respond";
 
-export async function GET(
-  _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { userId } = await auth();
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return withTeam(async ({ team, supabase }) => {
+    if (!z.uuid().safeParse(id).success) return jsonError("Order not found.", 404);
 
-    if (!userId) {
-      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-    }
-
-    const orgId = await getUserOrgId(userId);
-
-    if (!orgId) {
-      return NextResponse.json({ error: "No organization found." }, { status: 404 });
-    }
-
-    const { id: orderId } = await params;
-    const supabase = await createSupabaseServer();
-
-    const { data: order } = await supabase
+    const { data, error } = await supabase
       .from("orders")
-      .select("*, users(first_name, last_name)")
-      .eq("id", orderId)
-      .single();
+      .select(
+        "id, org_id, status, total_amount, created_at, updated_at, paid_at, expires_at, created_by, users:users!orders_created_by_fkey(first_name, last_name), order_items(id, product_id, product_name, product_price, quantity, products(image_url))"
+      )
+      .eq("id", id)
+      .eq("org_id", team.orgId)
+      .maybeSingle();
 
-    if (!order) {
-      return NextResponse.json({ error: "Order not found." }, { status: 404 });
-    }
-
-    const { data: orderItems } = await supabase
-      .from("order_items")
-      .select("*, products(image_url)")
-      .eq("order_id", order.id)
-      .order("created_at");
-
-    return NextResponse.json({ ...order, order_items: orderItems || [] });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
+    if (error) throw new Error(error.message);
+    if (!data) return jsonError("Order not found.", 404);
+    return NextResponse.json(data);
+  });
 }

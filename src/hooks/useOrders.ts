@@ -1,7 +1,10 @@
 "use client";
 
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/api/client";
 import type { ReorderResponse } from "@/lib/schemas/order";
+
+type Person = { first_name: string | null; last_name: string | null } | null;
 
 export interface OrderSummary {
   id: string;
@@ -9,19 +12,17 @@ export interface OrderSummary {
   total_amount: number;
   created_at: string;
   created_by: string;
-  users: { first_name: string | null; last_name: string | null };
-  order_items: { id: string }[];
+  users: Person;
+  order_items: { quantity: number }[];
 }
 
 export interface OrderDetailItem {
   id: string;
-  order_id: string;
   product_id: string;
   product_name: string;
   product_price: number;
   quantity: number;
-  created_at: string;
-  products?: { image_url: string | null } | null;
+  products: { image_url: string | null } | null;
 }
 
 export interface OrderDetail {
@@ -31,22 +32,17 @@ export interface OrderDetail {
   total_amount: number;
   created_at: string;
   updated_at: string;
+  paid_at: string | null;
+  expires_at: string;
   created_by: string;
-  users: { first_name: string | null; last_name: string | null };
+  users: Person;
   order_items: OrderDetailItem[];
 }
 
 export function useOrders(orgId: string | null | undefined) {
   return useQuery({
     queryKey: ["orders", orgId],
-    queryFn: async (): Promise<OrderSummary[]> => {
-      const res = await fetch("/api/orders");
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to fetch orders");
-      }
-      return res.json();
-    },
+    queryFn: () => apiFetch<OrderSummary[]>("/api/orders"),
     enabled: !!orgId,
   });
 }
@@ -54,31 +50,16 @@ export function useOrders(orgId: string | null | undefined) {
 export function useOrder(orderId: string | null | undefined) {
   return useQuery({
     queryKey: ["orders", "detail", orderId],
-    queryFn: async (): Promise<OrderDetail> => {
-      const res = await fetch(`/api/orders/${orderId}`);
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to fetch order");
-      }
-      return res.json();
-    },
+    queryFn: () => apiFetch<OrderDetail>(`/api/orders/${orderId}`),
     enabled: !!orderId,
   });
 }
 
 export function useReorder() {
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (orderId: string): Promise<ReorderResponse> => {
-      const res = await fetch(`/api/orders/${orderId}/reorder`, {
-        method: "POST",
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to re-order");
-      }
-
-      return res.json();
-    },
+    mutationFn: (orderId: string) =>
+      apiFetch<ReorderResponse>(`/api/orders/${orderId}/reorder`, { method: "POST" }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["cart"] }),
   });
 }

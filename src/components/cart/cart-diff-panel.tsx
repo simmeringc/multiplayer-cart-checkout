@@ -58,9 +58,9 @@ export function CartDiffPanel({ diff, onDismiss }: CartDiffPanelProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <GitCompareArrows className="h-5 w-5 text-muted-foreground" />
-              <CardTitle>Changes During Checkout</CardTitle>
+              <CardTitle>Changes during checkout</CardTitle>
             </div>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onDismiss}>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onDismiss} aria-label="Dismiss changes">
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -89,9 +89,9 @@ export function CartDiffPanel({ diff, onDismiss }: CartDiffPanelProps) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <GitCompareArrows className="h-5 w-5 text-muted-foreground" />
-            <CardTitle>Changes During Checkout</CardTitle>
+            <CardTitle>Changes during checkout</CardTitle>
           </div>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onDismiss}>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onDismiss} aria-label="Dismiss changes">
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -122,10 +122,10 @@ export function CartDiffPanel({ diff, onDismiss }: CartDiffPanelProps) {
                 </div>
                 <div className="text-sm tabular-nums text-right w-36 shrink-0 space-y-0.5">
                   {item.status === "added" && (
-                    <span>qty {item.current_quantity}</span>
+                    <span className="block">qty {item.current_quantity}</span>
                   )}
                   {item.status === "removed" && (
-                    <span className="text-muted-foreground line-through">qty {item.snapshot_quantity}</span>
+                    <span className="block text-muted-foreground line-through">qty {item.snapshot_quantity}</span>
                   )}
                   {(item.status === "increased" || item.status === "decreased") && (
                     <span className="flex items-center justify-end gap-1">
@@ -135,15 +135,15 @@ export function CartDiffPanel({ diff, onDismiss }: CartDiffPanelProps) {
                     </span>
                   )}
                   {item.status === "unchanged" && item.price_changed && (
-                    <span className="text-muted-foreground">qty {item.current_quantity}</span>
+                    <span className="block text-muted-foreground">qty {item.current_quantity}</span>
                   )}
                   {item.status === "added" && (
-                    <span className="text-xs text-green-700 dark:text-green-300 font-medium">
+                    <span className="block text-xs text-green-700 dark:text-green-300 font-medium">
                       +{formatPrice(currentTotal)}
                     </span>
                   )}
                   {item.status === "removed" && (
-                    <span className="text-xs text-red-700 dark:text-red-300 line-through">
+                    <span className="block text-xs text-red-700 dark:text-red-300 line-through">
                       {formatPrice(snapshotTotal)}
                     </span>
                   )}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -8,7 +9,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { formatPrice } from "@/lib/utils/format";
-import { useCreateCheckout, useCheckoutStatus } from "@/hooks/useCheckout";
+import { checkoutStatusKey, useCheckoutStatus, useStartCheckout } from "@/hooks/useCheckout";
 import { CountdownTimer } from "@/components/checkout/countdown-timer";
 import type { CartItem } from "@/hooks/useCart";
 
@@ -22,38 +23,36 @@ interface CartSummaryProps {
 export function CartSummary({ items, orgId, isLocked, lockedByName }: CartSummaryProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const createCheckout = useCreateCheckout();
+  const startCheckout = useStartCheckout();
   const { data: checkoutStatus } = useCheckoutStatus(orgId);
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const totalAmount = items.reduce(
-    (sum, item) => sum + item.products.price * item.quantity,
+    (sum, item) => sum + (item.products?.price ?? 0) * item.quantity,
     0
   );
 
-  const isCheckoutActive = checkoutStatus?.active === true && !createCheckout.isSuccess;
-  const checkoutUserName = isCheckoutActive
-    ? [checkoutStatus.user?.first_name, checkoutStatus.user?.last_name].filter(Boolean).join(" ") || "Someone"
-    : null;
+  const pending = checkoutStatus?.active && !startCheckout.isSuccess ? checkoutStatus.order : null;
+  const startingCheckout = startCheckout.isPending || startCheckout.isSuccess;
 
   async function handleCheckout() {
     try {
-      await createCheckout.mutateAsync();
+      await startCheckout.mutateAsync(undefined);
       router.push("/checkout");
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to start checkout.";
-      toast.error(message);
+      toast.error(err instanceof Error ? err.message : "Could not start checkout.");
+      startCheckout.reset();
     }
   }
 
   function handleCheckoutExpired() {
-    queryClient.invalidateQueries({ queryKey: ["checkout", "status", orgId] });
+    queryClient.invalidateQueries({ queryKey: checkoutStatusKey(orgId) });
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Order Summary</CardTitle>
+        <CardTitle>Summary</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
         <div className="flex justify-between text-sm">
@@ -76,12 +75,12 @@ export function CartSummary({ items, orgId, isLocked, lockedByName }: CartSummar
               </span>
             </div>
             <p className="text-blue-700 dark:text-blue-300">
-              Locked by {lockedByName || "someone"}. Unlock to make changes.
+              {lockedByName || "A teammate"} locked the cart. Only they can edit it or check out.
             </p>
           </div>
         </CardContent>
       )}
-      {isCheckoutActive && checkoutStatus.order?.expires_at && (
+      {pending && (
         <CardContent className="pt-0">
           <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950">
             <div className="flex items-center gap-2 mb-1">
@@ -91,11 +90,18 @@ export function CartSummary({ items, orgId, isLocked, lockedByName }: CartSummar
               </span>
             </div>
             <p className="text-amber-700 dark:text-amber-300">
-              {checkoutUserName} is checking out. Expires in{" "}
-              <CountdownTimer
-                expiresAt={checkoutStatus.order.expires_at}
-                onExpired={handleCheckoutExpired}
-              />
+              {pending.is_mine ? "Your checkout is open." : `${pending.created_by_name} is checking out.`}{" "}
+              Expires in{" "}
+              <CountdownTimer expiresAt={pending.expires_at} onExpired={handleCheckoutExpired} />
+            </p>
+            <p className="mt-1 text-amber-700 dark:text-amber-300">
+              {pending.is_mine ? (
+                <Link href="/checkout" className="font-medium underline">
+                  Return to your checkout
+                </Link>
+              ) : (
+                "You can keep editing the cart. Changes are not part of their order."
+              )}
             </p>
           </div>
         </CardContent>
@@ -103,16 +109,16 @@ export function CartSummary({ items, orgId, isLocked, lockedByName }: CartSummar
       <CardFooter>
         <Button
           className="w-full"
-          disabled={createCheckout.isPending || createCheckout.isSuccess || items.length === 0 || isCheckoutActive}
+          disabled={startingCheckout || items.length === 0 || !!pending || isLocked}
           onClick={handleCheckout}
         >
-          {(createCheckout.isPending || createCheckout.isSuccess) ? (
+          {startingCheckout ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Processing...
+              Starting checkout...
             </>
           ) : (
-            "Proceed to Checkout"
+            "Check out"
           )}
         </Button>
       </CardFooter>

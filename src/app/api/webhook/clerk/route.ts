@@ -1,7 +1,9 @@
 import { NextRequest } from "next/server";
 import { verifyWebhook } from "@clerk/nextjs/webhooks";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
+// Optional: keeps names and emails in sync when users change them in Clerk.
+// Users are also created on their first visit, so the app works without it.
 export async function POST(req: NextRequest) {
   let evt;
 
@@ -12,43 +14,21 @@ export async function POST(req: NextRequest) {
   }
 
   if (evt.type === "user.created" || evt.type === "user.updated") {
-    const { id, email_addresses, first_name, last_name } = evt.data;
+    const { id, email_addresses, primary_email_address_id, first_name, last_name } = evt.data;
+    const email =
+      email_addresses.find((e) => e.id === primary_email_address_id)?.email_address ??
+      email_addresses[0]?.email_address ??
+      "";
 
-    const { data: user, error } = await supabaseAdmin
-      .from("users")
-      .upsert(
-        {
-          clerk_id: id,
-          email: email_addresses[0]?.email_address,
-          first_name,
-          last_name,
-        },
-        { onConflict: "clerk_id" }
-      )
-      .select("id")
-      .single();
+    const { error } = await getSupabaseAdmin().rpc("provision_user", {
+      p_clerk_id: id,
+      p_email: email,
+      p_first_name: first_name ?? "",
+      p_last_name: last_name ?? "",
+    });
 
-    if (error || !user) {
+    if (error) {
       return new Response("Database sync failed", { status: 500 });
-    }
-
-    // Create a personal org for new users so testers don't share carts
-    if (evt.type === "user.created") {
-      const orgName = [first_name, last_name].filter(Boolean).join(" ") || email_addresses[0]?.email_address || "My Org";
-
-      const { data: org } = await supabaseAdmin
-        .from("organizations")
-        .insert({ name: `${orgName}'s Org` })
-        .select("id")
-        .single();
-
-      if (org) {
-        await supabaseAdmin.from("organization_members").insert({
-          organization_id: org.id,
-          user_id: user.id,
-          role: "admin",
-        });
-      }
     }
   }
 

@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "@clerk/nextjs";
+import Image from "next/image";
+import { toast } from "sonner";
 import { ShoppingCart, Check, Package, Minus, Plus, Loader2, Lock } from "lucide-react";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useAddToCart, useCart } from "@/hooks/useCart";
-import { useOrg } from "@/hooks/useOrg";
+import { useTeam } from "@/hooks/useTeam";
 import { formatPrice } from "@/lib/utils/format";
 
 interface ProductCardProps {
@@ -18,11 +19,10 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ id, name, description, price, imageUrl }: ProductCardProps) {
-  const { userId } = useAuth();
-  const { data: org } = useOrg(userId);
+  const { data: org } = useTeam();
   const addToCart = useAddToCart(org?.id);
   const { data: cart } = useCart(org?.id);
-  const isCartLocked = cart?.locked_by != null;
+  const isCartLocked = cart?.locked_by != null && !cart.locked_by_me;
   const [quantity, setQuantity] = useState(1);
   const [showAdded, setShowAdded] = useState(false);
 
@@ -35,22 +35,25 @@ export function ProductCard({ id, name, description, price, imageUrl }: ProductC
           setQuantity(1);
           setTimeout(() => setShowAdded(false), 1500);
         },
+        onError: (error) => toast.error(error.message),
       }
     );
   };
 
   return (
-    <Card className="flex flex-col overflow-hidden">
+    <Card className="flex flex-col overflow-hidden pt-0">
       {imageUrl ? (
-        <div className="relative h-48 w-full bg-muted">
-          <img
+        <div className="relative aspect-[4/3] w-full bg-muted">
+          <Image
             src={imageUrl}
             alt={name}
-            className="h-full w-full object-cover"
+            fill
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            className="object-cover"
           />
         </div>
       ) : (
-        <div className="flex h-48 w-full items-center justify-center bg-muted">
+        <div className="flex aspect-[4/3] w-full items-center justify-center bg-muted">
           <Package className="h-12 w-12 text-muted-foreground" />
         </div>
       )}
@@ -79,8 +82,8 @@ export function ProductCard({ id, name, description, price, imageUrl }: ProductC
             variant="outline"
             size="icon"
             className="h-8 w-8"
-            onClick={() => setQuantity((q) => q + 1)}
-            disabled={addToCart.isPending || isCartLocked}
+            onClick={() => setQuantity((q) => Math.min(99, q + 1))}
+            disabled={quantity >= 99 || addToCart.isPending || isCartLocked}
           >
             <Plus className="h-3 w-3" />
           </Button>
@@ -98,7 +101,7 @@ export function ProductCard({ id, name, description, price, imageUrl }: ProductC
           ) : showAdded ? (
             <>
               <Check className="mr-2 h-4 w-4" />
-              Added!
+              Added
             </>
           ) : addToCart.isPending ? (
             <>
@@ -108,7 +111,7 @@ export function ProductCard({ id, name, description, price, imageUrl }: ProductC
           ) : (
             <>
               <ShoppingCart className="mr-2 h-4 w-4" />
-              Add to Cart ({quantity})
+              Add to cart ({quantity})
             </>
           )}
         </Button>
