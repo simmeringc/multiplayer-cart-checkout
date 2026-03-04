@@ -1,0 +1,336 @@
+import type { Client } from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { asUser, cartContents, connect, productId, provision, resetData, rpc } from "./db";
+
+const ALEX = "user_alex";
+const SAM = "user_sam";
+const OUTSIDER = "user_outsider";
+
+let db: Client;
+let cola: string;
+let chips: string;
+let teamId: string;
+
+async function inviteCode(orgId: string) {
+  const { rows } = await db.query("select invite_code from public.organizations where id = $1", [
+    orgId,
+  ]);
+  return rows[0].invite_code as string;
+}
+
+beforeAll(async () => {
+  db = await connect();
+  cola = await productId(db, "Classic Cola");
+  chips = await productId(db, "Potato Chips");
+});
+
+afterAll(async () => {
+  await resetData(db);
+  await db.end();
+});
+
+// Alex owns the team (admin) and Sam joined it with the invite link.
+beforeEach(async () => {
+  await resetData(db);
+  const alex = await provision(db, ALEX, "Alex");
+  await provision(db, SAM, "Sam");
+  await provision(db, OUTSIDER, "Olive");
+  teamId = alex.org_id;
+  expect(await rpc(db, SAM, "join_team", [await inviteCode(teamId)])).toMatchObject({ ok: true });
+});
+
+describe("teams", () => {
+  it("gives every new user a personal team they administer, once", async () => {
+    const first = await provision(db, "user_new", "Nia");
+    const again = await provision(db, "user_new", "Nia");
+    expect(again).toEqual(first);
+    expect(first.role).toBe("admin");
+    const { rows } = await db.query("select name from public.organizations where id = $1", [
+      first.org_id,
+    ]);
+    expect(rows[0].name).toBe("Nia's team");
+  });
+
+  it("moves a joining user and deletes the personal team they left empty", async () => {
+    const { rows } = await db.query(
+      `select o.name, m.role, (select count(*)::int from public.organizations) as team_count
+       from public.organization_members m
+       join public.users u on u.id = m.user_id
+       join public.organizations o on o.id = m.organization_id
+       where u.clerk_id = $1`,
+      [SAM]
+    );
+    expect(rows[0]).toMatchObject({ name: "Alex's team", role: "member", team_count: 2 });
+  });
+
+  it("promotes a remaining member when the only admin leaves", async () => {
+    const olive = await provision(db, OUTSIDER, "Olive");
+    await rpc(db, ALEX, "join_team", [await inviteCode(olive.org_id)]);
+    const { rows } = await db.query(
+      "select m.role from public.organization_members m join public.users u on u.id = m.user_id where u.clerk_id = $1",
+      [SAM]
+    );
+    expect(rows[0].role).toBe("admin");
+  });
+
+  it("releases the leaver's lock and cancels the checkout they started", async () => {
+    await rpc(db, SAM, "add_to_cart", [cola, 1]);
+    const started = await rpc(db, SAM, "start_checkout");
+    await rpc(db, SAM, "set_cart_lock", [true]);
+    const olive = await provision(db, OUTSIDER, "Olive");
+    await rpc(db, SAM, "join_team", [await inviteCode(olive.org_id)]);
+
+    const { rows } = await db.query(
+      "select (select locked_by from public.carts where org_id = $1) as locked_by, (select status from public.orders where id = $2) as status",
+      [teamId, started.order_id]
+    );
+    expect(rows[0]).toEqual({ locked_by: null, status: "cancelled" });
+  });
+
+  it("previews an invite and rejects unknown codes", async () => {
+    const code = await inviteCode(teamId);
+    expect(await rpc(db, OUTSIDER, "get_invite", [code])).toMatchObject({
+      ok: true,
+      team_name: "Alex's team",
+      member_count: 2,
+      already_member: false,
+    });
+    expect(await rpc(db, SAM, "get_invite", [code])).toMatchObject({ already_member: true });
+    expect(await rpc(db, SAM, "get_invite", ["nope"])).toEqual({ error: "invite_not_found" });
+    expect(await rpc(db, SAM, "join_team", ["nope"])).toEqual({ error: "invite_not_found" });
+  });
+
+  it("rejects callers who have not been provisioned", async () => {
+    expect(await rpc(db, "user_unknown", "add_to_cart", [cola, 1])).toEqual({
+      error: "not_a_member",
+    });
+  });
+});
+
+describe("shared cart", () => {
+  it("merges quantities when teammates add the same product", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 2]);
+    await rpc(db, SAM, "add_to_cart", [cola, 3]);
+    expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 5 });
+  });
+
+  it("validates quantities and removes an item set to zero", async () => {
+    expect(await rpc(db, ALEX, "add_to_cart", [cola, 0])).toEqual({ error: "invalid_quantity" });
+    await rpc(db, ALEX, "add_to_cart", [cola, 2]);
+    const { rows } = await db.query("select id from public.cart_items");
+    expect(await rpc(db, SAM, "set_cart_item_quantity", [rows[0].id, 7])).toEqual({ ok: true });
+    expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 7 });
+    expect(await rpc(db, SAM, "set_cart_item_quantity", [rows[0].id, 0])).toEqual({ ok: true });
+    expect(await cartContents(db, teamId)).toEqual({});
+  });
+
+  it("bumps the cart row on every write so one Realtime subscription sees it", async () => {
+    const before = await db.query("select updated_at from public.carts where org_id = $1", [teamId]);
+    await rpc(db, SAM, "add_to_cart", [cola, 1]);
+    const after = await db.query("select updated_at from public.carts where org_id = $1", [teamId]);
+    expect(after.rows[0].updated_at.getTime()).toBeGreaterThan(
+      before.rows[0].updated_at.getTime()
+    );
+  });
+
+  it("only lets the lock holder edit a locked cart", async () => {
+    expect(await rpc(db, SAM, "set_cart_lock", [true])).toEqual({ ok: true });
+    expect(await rpc(db, ALEX, "add_to_cart", [cola, 1])).toEqual({
+      error: "cart_locked",
+      locked_by_name: "Sam Demo",
+    });
+    expect(await rpc(db, ALEX, "set_cart_lock", [true])).toMatchObject({ error: "cart_locked" });
+    expect(await rpc(db, SAM, "add_to_cart", [cola, 1])).toEqual({ ok: true });
+    expect(await rpc(db, ALEX, "start_checkout")).toMatchObject({ error: "cart_locked" });
+    expect(await rpc(db, SAM, "start_checkout")).toMatchObject({ ok: true });
+  });
+
+  it("lets only the lock holder or an admin unlock", async () => {
+    await rpc(db, ALEX, "set_cart_lock", [true]);
+    expect(await rpc(db, SAM, "set_cart_lock", [false])).toMatchObject({
+      error: "not_lock_holder",
+    });
+    await rpc(db, ALEX, "set_cart_lock", [false]);
+    await rpc(db, SAM, "set_cart_lock", [true]);
+    expect(await rpc(db, ALEX, "set_cart_lock", [false])).toEqual({ ok: true });
+  });
+
+  it("blocks direct table writes and anonymous calls", async () => {
+    await expect(
+      asUser(db, ALEX, "insert into public.cart_items (cart_id, product_id, quantity) select id, $1, 1 from public.carts", [cola])
+    ).rejects.toThrow(/row-level security/);
+    await expect(rpc(db, null, "add_to_cart", [cola, 1])).rejects.toThrow(/permission denied/);
+    await expect(rpc(db, ALEX, "provision_user", ["x", "x@example.com", "X", "Y"])).rejects.toThrow(
+      /permission denied/
+    );
+  });
+
+  it("keeps each team's cart and orders private", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    const seen = await asUser<number>(
+      db,
+      OUTSIDER,
+      "select (select count(*) from public.cart_items) + (select count(*) from public.orders) + (select count(*) from public.users where clerk_id <> 'user_outsider')"
+    );
+    expect(Number(seen)).toBe(0);
+    expect(await rpc(db, OUTSIDER, "confirm_checkout", [started.order_id])).toEqual({
+      error: "order_not_found",
+    });
+  });
+});
+
+describe("checkout", () => {
+  it("refuses to check out an empty cart", async () => {
+    expect(await rpc(db, ALEX, "start_checkout")).toEqual({ error: "cart_empty" });
+  });
+
+  it("allows one checkout per team and names who started it", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 2]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    expect(started).toMatchObject({ ok: true });
+    expect(await rpc(db, SAM, "start_checkout")).toMatchObject({
+      error: "checkout_in_progress",
+      order_id: started.order_id,
+      created_by_name: "Alex Demo",
+    });
+    expect(await rpc(db, SAM, "get_checkout_status")).toMatchObject({
+      active: true,
+      order: { id: started.order_id, is_mine: false, total_amount: 300 },
+    });
+  });
+
+  it("lets exactly one of two simultaneous checkouts win", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    const other = await connect();
+    try {
+      const results = await Promise.all([
+        rpc(db, ALEX, "start_checkout"),
+        rpc(other, SAM, "start_checkout"),
+      ]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      expect(results.filter((r) => r.error === "checkout_in_progress")).toHaveLength(1);
+    } finally {
+      await other.end();
+    }
+  });
+
+  it("snapshots names and prices at checkout time", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 2]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    await db.query("update public.products set price = 999 where id = $1", [cola]);
+    try {
+      const { rows } = await db.query(
+        "select product_name, product_price, quantity from public.order_items where order_id = $1",
+        [started.order_id]
+      );
+      expect(rows).toEqual([{ product_name: "Classic Cola", product_price: 150, quantity: 2 }]);
+    } finally {
+      await db.query("update public.products set price = 150 where id = $1", [cola]);
+    }
+  });
+
+  it("removes only the snapshotted quantities when paid", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 2]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    // Sam keeps shopping while Alex is paying.
+    await rpc(db, SAM, "add_to_cart", [cola, 1]);
+    await rpc(db, SAM, "add_to_cart", [chips, 3]);
+    expect(await rpc(db, ALEX, "confirm_checkout", [started.order_id])).toMatchObject({ ok: true });
+    expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 1, "Potato Chips": 3 });
+  });
+
+  it("handles items removed or reduced during checkout", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 3]);
+    await rpc(db, ALEX, "add_to_cart", [chips, 1]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    const { rows } = await db.query(
+      "select ci.id, p.name from public.cart_items ci join public.products p on p.id = ci.product_id"
+    );
+    const byName = Object.fromEntries(rows.map((r) => [r.name, r.id]));
+    await rpc(db, SAM, "set_cart_item_quantity", [byName["Classic Cola"], 1]);
+    await rpc(db, SAM, "set_cart_item_quantity", [byName["Potato Chips"], 0]);
+    expect(await rpc(db, ALEX, "confirm_checkout", [started.order_id])).toMatchObject({ ok: true });
+    expect(await cartContents(db, teamId)).toEqual({});
+  });
+
+  it("only lets the shopper who started it pay, and only once", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    expect(await rpc(db, SAM, "confirm_checkout", [started.order_id])).toEqual({
+      error: "not_checkout_owner",
+    });
+    expect(await rpc(db, ALEX, "confirm_checkout", [started.order_id])).toMatchObject({ ok: true });
+    expect(await rpc(db, ALEX, "confirm_checkout", [started.order_id])).toEqual({
+      error: "checkout_not_pending",
+      status: "paid",
+    });
+    const { rows } = await db.query("select status, paid_at from public.orders where id = $1", [
+      started.order_id,
+    ]);
+    expect(rows[0].status).toBe("paid");
+    expect(rows[0].paid_at).toBeInstanceOf(Date);
+  });
+
+  it("expires a checkout after five minutes and frees the team to start again", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    const { rows } = await db.query(
+      "select expires_at - created_at as window from public.orders where id = $1",
+      [started.order_id]
+    );
+    expect(rows[0].window).toMatchObject({ minutes: 5 });
+
+    await db.query("update public.orders set expires_at = now() - interval '1 second'");
+    expect(await rpc(db, ALEX, "confirm_checkout", [started.order_id])).toEqual({
+      error: "checkout_expired",
+    });
+    expect(await rpc(db, SAM, "get_checkout_status")).toEqual({ active: false });
+    expect(await rpc(db, SAM, "start_checkout")).toMatchObject({ ok: true });
+    expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 1 });
+  });
+
+  it("lets the shopper or an admin cancel, and records who did", async () => {
+    await rpc(db, SAM, "add_to_cart", [cola, 1]);
+    const started = await rpc(db, SAM, "start_checkout");
+    expect(await rpc(db, ALEX, "cancel_checkout", [started.order_id])).toMatchObject({ ok: true });
+    const { rows } = await db.query(
+      "select o.status, u.clerk_id from public.orders o join public.users u on u.id = o.cancelled_by where o.id = $1",
+      [started.order_id]
+    );
+    expect(rows[0]).toEqual({ status: "cancelled", clerk_id: ALEX });
+    expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 1 });
+
+    const again = await rpc(db, ALEX, "start_checkout");
+    expect(await rpc(db, SAM, "cancel_checkout", [again.order_id])).toEqual({
+      error: "not_checkout_owner",
+    });
+  });
+});
+
+describe("reorder", () => {
+  it("merges a paid order back into the cart and skips retired products", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 2]);
+    await rpc(db, ALEX, "add_to_cart", [chips, 1]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    await rpc(db, ALEX, "confirm_checkout", [started.order_id]);
+    await rpc(db, SAM, "add_to_cart", [cola, 1]);
+    await db.query("update public.products set active = false where id = $1", [chips]);
+
+    const result = await rpc(db, SAM, "reorder", [started.order_id]);
+    expect(result).toMatchObject({
+      ok: true,
+      added: [{ product_name: "Classic Cola", quantity: 2 }],
+      skipped: [{ product_name: "Potato Chips" }],
+    });
+    expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 3 });
+  });
+
+  it("only reorders paid orders", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    expect(await rpc(db, ALEX, "reorder", [started.order_id])).toEqual({
+      error: "order_not_paid",
+    });
+  });
+});
