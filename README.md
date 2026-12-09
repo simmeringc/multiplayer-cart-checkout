@@ -1,18 +1,18 @@
 <h1 align="center">Multiplayer Cart Checkout</h1>
 
 <p align="center">
-  <a href="https://github.com/simmeringc/multiplayer-cart-checkout/actions/workflows/ci.yml"><img src="https://github.com/simmeringc/multiplayer-cart-checkout/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/TypeScript-3178C6.svg" alt="TypeScript">
   <img src="https://img.shields.io/badge/Next.js-000000.svg" alt="Next.js">
   <img src="https://img.shields.io/badge/Supabase-3FCF8E.svg" alt="Supabase">
+  <a href="https://github.com/simmeringc/multiplayer-cart-checkout/actions/workflows/ci.yml"><img src="https://github.com/simmeringc/multiplayer-cart-checkout/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
 <p align="center">One shopping cart for a whole team, edited live by everyone, with a checkout only one person can run at a time.</p>
 
 Every add, removal and quantity change shows up in your teammates' open carts as it happens. When someone starts checkout, the order freezes into a snapshot: the rest of the team sees who is paying and for how long, keeps shopping without touching that order, and gets a clear list of what changed if the payment is cancelled.
 
-![Alex and Sam shop one cart in two browsers, from the first add to payment](docs/screenshots/multiplayer-walkthrough.gif)
+<a href="docs/screenshots/01-hero-checkout-blocker.png"><img src="docs/screenshots/01-hero-checkout-blocker.png" alt="Alex is checking out. Sam sees who, and when the cart opens again. Alex's browser shows the order review with three items and a 05:00 exposure timer; Sam's browser shows a waiting page saying Alex Demo is checking out, with a countdown"></a>
 
 ## Contents
 
@@ -31,23 +31,21 @@ Every add, removal and quantity change shows up in your teammates' open carts as
 
 **One cart per team:** Changes from any teammate reach everyone's open cart without a refresh. Two people adding the same product share one line, and two people pressing "+" at once add two.
 
-![Sam adds a product and Alex's open cart updates](docs/screenshots/02-realtime-cart-sync.png)
+<a href="docs/screenshots/02-realtime-cart-sync.png"><img src="docs/screenshots/02-realtime-cart-sync.png" alt="Sam adds a product and Alex's open cart updates"></a>
 
 **One checkout at a time:** Starting checkout snapshots the cart and holds checkout for five minutes. Teammates who open checkout see who is paying and a countdown instead of a second payment form. When two people press "Check out" at the same moment, the database lets exactly one of them through.
 
-![Alex is checking out while Sam sees who is paying and when the cart opens again](docs/screenshots/01-hero-checkout-blocker.png)
-
 **Keep shopping during checkout:** The cart stays editable while someone pays. Teammates see the frozen snapshot beside the live cart, and paying removes only what was in the snapshot, so anything added in the meantime waits for the next order.
 
-![Sam's cart during Alex's checkout: the live cart on the left, the snapshot being paid for on the right](docs/screenshots/05-cart-during-checkout.png)
+<a href="docs/screenshots/05-cart-during-checkout.png"><img src="docs/screenshots/05-cart-during-checkout.png" alt="Sam's cart during Alex's checkout: the live cart on the left, the snapshot being paid for on the right"></a>
 
 **Cart lock:** Any teammate can lock the cart so only they can edit it or check out. The lock holder or a team admin can unlock it.
 
-![Alex locks the cart and Sam can look but not edit](docs/screenshots/03-cart-lock.png)
+<a href="docs/screenshots/03-cart-lock.png"><img src="docs/screenshots/03-cart-lock.png" alt="Alex locks the cart and Sam can look but not edit"></a>
 
 **What changed while you paid:** Cancel a checkout and you get a diff against your snapshot: items added or removed, and changes in quantity or price.
 
-![Changes during checkout, shown after Alex cancels](docs/screenshots/04-post-cancel-diff.png)
+<a href="docs/screenshots/04-post-cancel-diff.png"><img src="docs/screenshots/04-post-cancel-diff.png" alt="Changes during checkout, shown after Alex cancels"></a>
 
 **Teams and presence:** Everyone starts with a personal team and can invite others with a link. Avatars in the navigation bar show who is online.
 
@@ -74,12 +72,12 @@ Presence runs on a private Realtime channel for the team. A policy on `realtime.
 
 | | |
 | --- | --- |
-| ![Invite link and members](docs/screenshots/10-team-invite.png) Team page with invite link | ![Join a team](docs/screenshots/11-join-team.png) Joining from an invite link |
-| ![Products](docs/screenshots/12-products.png) Product catalog | ![Checkout review](docs/screenshots/06-checkout-review.png) The shopper's checkout review |
-| ![Order confirmed](docs/screenshots/07-order-success.png) Payment confirmed | ![Orders](docs/screenshots/08-orders.png) Team order history |
-| ![Order details](docs/screenshots/09-order-detail.png) Order details with "Order again" | ![Mobile cart](docs/screenshots/13-mobile-cart.png) Cart on a phone |
+| <a href="docs/screenshots/10-team-invite.png"><img src="docs/screenshots/10-team-invite.png" alt="Invite link and members"></a> Team page with invite link | <a href="docs/screenshots/11-join-team.png"><img src="docs/screenshots/11-join-team.png" alt="Join a team"></a> Joining from an invite link |
+| <a href="docs/screenshots/12-products.png"><img src="docs/screenshots/12-products.png" alt="Products"></a> Product catalog | <a href="docs/screenshots/06-checkout-review.png"><img src="docs/screenshots/06-checkout-review.png" alt="Checkout review"></a> The shopper's checkout review |
+| <a href="docs/screenshots/07-order-success.png"><img src="docs/screenshots/07-order-success.png" alt="Order confirmed"></a> Payment confirmed | <a href="docs/screenshots/08-orders.png"><img src="docs/screenshots/08-orders.png" alt="Orders"></a> Team order history |
+| <a href="docs/screenshots/09-order-detail.png"><img src="docs/screenshots/09-order-detail.png" alt="Order details"></a> Order details with "Order again" | <a href="docs/screenshots/13-mobile-cart.png"><img src="docs/screenshots/13-mobile-cart.png" alt="Mobile cart"></a> Cart on a phone |
 
-The walkthrough at the top is also available as [an MP4](docs/screenshots/multiplayer-walkthrough.mp4). Payment is simulated: "Confirm and pay" marks the order paid without a payment provider.
+To see the whole flow in two browsers, from the first add to payment, watch the optional [walkthrough video (MP4)](docs/screenshots/multiplayer-walkthrough.mp4). Payment is simulated: "Confirm and pay" marks the order paid without a payment provider.
 
 ## Checkout flow
 
