@@ -39,7 +39,7 @@ export function CartLockToggle({
 
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex items-center gap-2 text-sm" role="status">
         {isLocked ? (
           <>
             <Lock className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
@@ -47,6 +47,7 @@ export function CartLockToggle({
               {lockedByMe ? "You locked the cart" : `Locked by ${lockedByName || "a teammate"}`}
               {lockedAt && <> at {formatLockTime(lockedAt)}</>}
               {lockedByMe && ". Only you can edit it."}
+              {!lockedByMe && isAdmin && ". As an admin, you can unlock it."}
             </span>
           </>
         ) : (

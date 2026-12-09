@@ -72,7 +72,7 @@ export default async function OrdersPage() {
                   <Link
                     href={`/orders/${order.id}`}
                     className="absolute inset-0"
-                    aria-label={`View order from ${creatorName}`}
+                    aria-label={`View the ${new Date(order.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} order of ${formatPrice(order.total_amount)} placed by ${creatorName}`}
                   />
                   {new Date(order.created_at).toLocaleDateString("en-US", {
                     year: "numeric",

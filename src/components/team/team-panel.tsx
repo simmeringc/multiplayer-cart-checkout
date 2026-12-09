@@ -64,14 +64,15 @@ export function TeamPanel() {
         <CardContent>
           <ul className="divide-y">
             {team.members.map((member) => {
-              const online = onlineIds.includes(member.id);
+              const online = member.id === team.me.id || onlineIds.includes(member.id);
               return (
                 <li key={member.id} className="flex items-center justify-between py-3">
                   <div className="flex items-center gap-3">
                     <span
                       className={`h-2.5 w-2.5 rounded-full ${online ? "bg-emerald-500" : "bg-muted-foreground/30"}`}
-                      aria-label={online ? "Online" : "Offline"}
+                      aria-hidden="true"
                     />
+                    <span className="sr-only">{online ? "Online:" : "Offline:"}</span>
                     <span className="font-medium">
                       {member.name}
                       {member.id === team.me.id && (

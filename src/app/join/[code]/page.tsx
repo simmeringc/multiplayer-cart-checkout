@@ -47,9 +47,9 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
             <CardHeader>
               <CardTitle>Join {String(invite.team_name)}</CardTitle>
               <CardDescription>
-                {Number(invite.member_count)}{" "}
-                {Number(invite.member_count) === 1 ? "person shops" : "people shop"} together on this
-                team.
+                {Number(invite.member_count) === 1
+                  ? "One person shops on this team so far."
+                  : `${Number(invite.member_count)} people shop together on this team.`}
               </CardDescription>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">

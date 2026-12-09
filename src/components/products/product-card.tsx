@@ -69,6 +69,7 @@ export function ProductCard({ id, name, description, price, imageUrl }: ProductC
       <CardFooter className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <Button
+            aria-label={`Decrease quantity of ${name}`}
             variant="outline"
             size="icon"
             className="h-8 w-8"
@@ -77,8 +78,9 @@ export function ProductCard({ id, name, description, price, imageUrl }: ProductC
           >
             <Minus className="h-3 w-3" />
           </Button>
-          <span className="w-8 text-center tabular-nums font-medium">{quantity}</span>
+          <span className="w-8 text-center tabular-nums font-medium" aria-live="polite">{quantity}</span>
           <Button
+            aria-label={`Increase quantity of ${name}`}
             variant="outline"
             size="icon"
             className="h-8 w-8"

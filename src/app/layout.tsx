@@ -19,7 +19,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <ClerkProvider>
+        <ClerkProvider
+          localization={{
+            signIn: { start: { title: "Sign in" } },
+            signUp: { start: { title: "Create your account" } },
+          }}
+        >
           <Providers>
             <Show when="signed-in">
               <Navbar />

@@ -50,7 +50,7 @@ export function Navbar() {
               >
                 <Link href={link.href} className="flex items-center gap-2">
                   <Icon className="h-4 w-4" />
-                  <span className="hidden sm:inline">{link.label}</span>
+                  <span className="sr-only sm:not-sr-only">{link.label}</span>
                   {!!link.badge && (
                     <Badge variant="secondary" className="h-5 min-w-5 px-1.5 text-xs">
                       {link.badge}
@@ -72,7 +72,7 @@ export function Navbar() {
             >
               <Link href="/checkout" className="flex items-center gap-2">
                 <Clock className="h-4 w-4" />
-                <span className="hidden sm:inline">
+                <span className="sr-only sm:not-sr-only">
                   {pending.is_mine ? "Your checkout" : `${pending.created_by_name} is checking out`}
                 </span>
               </Link>
