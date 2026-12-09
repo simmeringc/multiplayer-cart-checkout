@@ -1,4 +1,11 @@
-# Multiplayer Cart Checkout
+<h1 align="center">Multiplayer Cart Checkout</h1>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/TypeScript-3178C6.svg" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Next.js-000000.svg" alt="Next.js">
+  <img src="https://img.shields.io/badge/Supabase-3FCF8E.svg" alt="Supabase">
+</p>
 
 A shared team cart where several people shop and check out together safely.
 
@@ -17,29 +24,29 @@ Everyone on a team edits one cart at the same time and sees each other's changes
 7. [Running it locally](#running-it-locally)
 8. [Tests](#tests)
 9. [Project structure](#project-structure)
-10. [Limitations and license](#limitations-and-license)
+10. [Limitations](#limitations)
 
 ## What makes it multiplayer
 
-**One cart per team, synced live.** Adds, removals and quantity changes made by any teammate show up in everyone else's open cart without a refresh. Two people adding the same product merge into one line.
+**One cart per team, synced live:** Adds, removals and quantity changes made by any teammate show up in everyone else's open cart without a refresh. Two people adding the same product merge into one line.
 
 ![Sam adds a product and Alex's open cart updates](docs/screenshots/02-realtime-cart-sync.png)
 
-**One checkout at a time.** Starting checkout takes a snapshot of the cart and reserves checkout for five minutes. Teammates who open checkout see who is paying and a countdown instead of a second payment form. If two people press "Check out" at the same moment, the database lets exactly one of them win.
+**One checkout at a time:** Starting checkout takes a snapshot of the cart and reserves checkout for five minutes. Teammates who open checkout see who is paying and a countdown instead of a second payment form. If two people press "Check out" at the same moment, the database lets exactly one of them win.
 
-**Keep shopping during checkout.** The cart stays editable while someone pays. Teammates see the read-only snapshot next to the live cart, and paying removes only the quantities that were in the snapshot, so anything added in the meantime stays in the cart for the next order.
+**Keep shopping during checkout:** The cart stays editable while someone pays. Teammates see the read-only snapshot next to the live cart, and paying removes only the quantities that were in the snapshot, so anything added in the meantime stays in the cart for the next order.
 
 ![Sam's cart during Alex's checkout: the live cart on the left, the snapshot being paid for on the right](docs/screenshots/05-cart-during-checkout.png)
 
-**Cart lock.** Any teammate can lock the cart so only they can edit it or check out. The lock holder or a team admin can unlock it.
+**Cart lock:** Any teammate can lock the cart so only they can edit it or check out. The lock holder or a team admin can unlock it.
 
 ![Alex locks the cart and Sam can look but not edit](docs/screenshots/03-cart-lock.png)
 
-**What changed while you were paying.** If the shopper cancels, they get a diff of the cart against their snapshot: items added, removed, and quantity or price changes.
+**What changed while you were paying:** If the shopper cancels, they get a diff of the cart against their snapshot: items added, removed, and quantity or price changes.
 
 ![Changes during checkout, shown after Alex cancels](docs/screenshots/04-post-cancel-diff.png)
 
-**Teams and presence.** Every user starts with a personal team and can invite others with a link. Avatars in the navigation bar show which teammates are online.
+**Teams and presence:** Every user starts with a personal team and can invite others with a link. Avatars in the navigation bar show which teammates are online.
 
 ## How live is it
 
@@ -104,10 +111,10 @@ stateDiagram-v2
 
 ## Architecture
 
-- **Auth.** [Clerk](https://clerk.com) signs users in. Supabase accepts the Clerk session through either Clerk's native Supabase integration or a Clerk JWT template, and row level security limits every read to the user's own team.
-- **Writes go through database functions.** The browser never writes tables directly. Each action calls a Next.js route handler, which validates input with Zod and calls a `security definer` Postgres function. The function checks team membership, lock and checkout rules in one transaction and returns a result code that the route maps to an HTTP status and message.
-- **Reads** use TanStack Query against the same route handlers. Realtime events only invalidate queries, so the server stays the source of truth.
-- **Provisioning.** A user's row and personal team are created on their first request. The optional Clerk webhook keeps names and emails in sync.
+- **Auth:** [Clerk](https://clerk.com) signs users in. Supabase accepts the Clerk session through either Clerk's native Supabase integration or a Clerk JWT template, and row level security limits every read to the user's own team.
+- **Writes go through database functions:** The browser never writes tables directly. Each action calls a Next.js route handler, which validates input with Zod and calls a `security definer` Postgres function. The function checks team membership, lock and checkout rules in one transaction and returns a result code that the route maps to an HTTP status and message.
+- **Reads:** Use TanStack Query against the same route handlers. Realtime events only invalidate queries, so the server stays the source of truth.
+- **Provisioning:** A user's row and personal team are created on their first request. The optional Clerk webhook keeps names and emails in sync.
 
 ## Tech stack
 
@@ -178,11 +185,9 @@ tests/
 docs/screenshots/     Images used in this README
 ```
 
-## Limitations and license
+## Limitations
 
 - Payment is simulated, and there is no inventory or shipping.
 - A user belongs to one team at a time. Joining another team leaves the current one; a personal team left empty is deleted with its history.
 - Latency figures above were measured on a single machine and will be higher over the internet.
 - Product images are generated illustrations, not real brands.
-
-Released under the [MIT License](LICENSE).
