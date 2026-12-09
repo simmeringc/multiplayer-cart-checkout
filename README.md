@@ -40,8 +40,8 @@ stateDiagram-v2
     live --> pending: Check out
     pending --> live: Shopper pays, snapshot quantities leave the cart
     pending --> diff: Shopper or admin cancels, or 5 minutes pass
-    diff --> pending: Check out again, fresh snapshot
-    diff --> live: Dismiss the list
+    diff --> pending: Regular Check out button, fresh snapshot of the live cart
+    diff --> live: Dismiss the list, an hour passes, or a newer checkout starts
 ```
 
 - **Start:** `start_checkout` copies the live cart into a snapshot, an order marked `pending`, and holds checkout for the team for five minutes. A partial unique index allows one `pending` order per team, and the checkout functions lock the cart row first, so concurrent requests run one at a time. A cart that still holds a product no longer sold is refused, and the message names it.
