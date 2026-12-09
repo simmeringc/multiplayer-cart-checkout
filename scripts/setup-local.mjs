@@ -1,16 +1,18 @@
 // Writes .env.local for the local Supabase stack and a Clerk development
-// instance, and points Clerk at Supabase with a JWT template.
+// instance, and lets Supabase verify Clerk users with a JWT template.
 //
 // Run after `npx supabase start`. Clerk keys already in .env.local are kept;
 // without them, a temporary keyless Clerk development instance is created.
-// Secret values are never printed.
+// Key values are never printed. A new instance prints its claim link, which
+// lets you keep it in your own Clerk account.
 
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const ENV_FILE = ".env.local";
 const CLERK_API = "https://api.clerk.com/v1";
-const TEMPLATE = "supabase";
+// Its own name, so a "supabase" template used by a hosted project is left alone.
+const TEMPLATE = "supabase-local";
 
 function fail(message) {
   console.error(`setup: ${message}`);
@@ -18,35 +20,61 @@ function fail(message) {
 }
 
 function readEnvFile() {
-  if (!existsSync(ENV_FILE)) return {};
+  const lines = existsSync(ENV_FILE) ? readFileSync(ENV_FILE, "utf8").split("\n") : [];
   const env = {};
-  for (const line of readFileSync(ENV_FILE, "utf8").split("\n")) {
-    const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+  for (const line of lines) {
+    const match = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
     if (match) env[match[1]] = match[2].replace(/^["']|["']$/g, "");
   }
-  return env;
+  return { lines, env };
+}
+
+// Updates or appends each key and keeps every other line, comments included.
+function writeEnvFile(lines, values) {
+  const pending = new Map(Object.entries(values));
+  const out = lines.map((line) => {
+    const match = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=/);
+    if (!match || !pending.has(match[1])) return line;
+    const value = pending.get(match[1]);
+    pending.delete(match[1]);
+    return `${match[1]}=${value}`;
+  });
+  while (out.length && out.at(-1) === "") out.pop();
+  for (const [key, value] of pending) out.push(`${key}=${value}`);
+  writeFileSync(ENV_FILE, out.join("\n") + "\n", { mode: 0o600 });
+  chmodSync(ENV_FILE, 0o600);
+  return out;
 }
 
 function supabaseStatus() {
   try {
     const out = execFileSync("npx", ["supabase", "status", "-o", "json"], {
       encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
+      stdio: ["ignore", "pipe", "pipe"],
     });
     return JSON.parse(out.slice(out.indexOf("{")));
-  } catch {
-    fail("the local Supabase stack is not running. Start it with `npx supabase start`.");
+  } catch (error) {
+    const detail = String(error.stderr ?? error.message ?? "").trim().split("\n")[0];
+    fail(
+      "could not read the local Supabase stack. Is Docker running, and did `npx supabase start` finish?" +
+        (detail ? `\n  ${detail}` : "")
+    );
   }
 }
 
 async function clerk(path, secretKey, init = {}) {
-  const res = await fetch(CLERK_API + path, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(secretKey ? { Authorization: `Bearer ${secretKey}` } : {}),
-    },
-  });
+  let res;
+  try {
+    res = await fetch(CLERK_API + path, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(secretKey ? { Authorization: `Bearer ${secretKey}` } : {}),
+      },
+    });
+  } catch {
+    fail("could not reach Clerk (api.clerk.com). Check your internet connection and try again.");
+  }
   const body = await res.json().catch(() => null);
   return { ok: res.ok, status: res.status, body };
 }
@@ -54,6 +82,9 @@ async function clerk(path, secretKey, init = {}) {
 async function clerkKeys(env) {
   const pk = env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
   const sk = env.CLERK_SECRET_KEY;
+  if (!!pk !== !!sk) {
+    fail("set both NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY in .env.local, or neither.");
+  }
   if (pk && sk) {
     const check = await clerk("/jwt_templates", sk);
     if (check.ok) return { pk, sk, created: false };
@@ -87,7 +118,7 @@ async function upsertTemplate(sk, jwtSecret) {
   const res = existing
     ? await clerk(`/jwt_templates/${existing.id}`, sk, { method: "PATCH", body: JSON.stringify(template) })
     : await clerk("/jwt_templates", sk, { method: "POST", body: JSON.stringify(template) });
-  if (!res.ok) fail(`could not save the "${TEMPLATE}" JWT template (${res.status}).`);
+  if (!res.ok) fail(`could not save the "${TEMPLATE}" JWT template (${res.status}). Run setup again.`);
 }
 
 const status = supabaseStatus();
@@ -95,31 +126,27 @@ for (const key of ["API_URL", "PUBLISHABLE_KEY", "SECRET_KEY", "JWT_SECRET"]) {
   if (!status[key]) fail(`\`supabase status\` did not report ${key}.`);
 }
 
-const env = readEnvFile();
+const { lines, env } = readEnvFile();
 const keys = await clerkKeys(env);
-await upsertTemplate(keys.sk, status.JWT_SECRET);
 
-const values = {
+// Save the keys before the template step, so a failure there does not lose a
+// new instance and the next run reuses it.
+const written = writeEnvFile(lines, {
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: keys.pk,
   CLERK_SECRET_KEY: keys.sk,
-  NEXT_PUBLIC_CLERK_SIGN_IN_URL: "/sign-in",
-  NEXT_PUBLIC_CLERK_SIGN_UP_URL: "/sign-up",
+  NEXT_PUBLIC_CLERK_SIGN_IN_URL: env.NEXT_PUBLIC_CLERK_SIGN_IN_URL || "/sign-in",
+  NEXT_PUBLIC_CLERK_SIGN_UP_URL: env.NEXT_PUBLIC_CLERK_SIGN_UP_URL || "/sign-up",
   NEXT_PUBLIC_SUPABASE_URL: status.API_URL,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: status.PUBLISHABLE_KEY,
   SUPABASE_SECRET_KEY: status.SECRET_KEY,
-  NEXT_PUBLIC_CLERK_SUPABASE_JWT_TEMPLATE: TEMPLATE,
-};
-const merged = { ...env, ...values };
-writeFileSync(
-  ENV_FILE,
-  Object.entries(merged).map(([k, v]) => `${k}=${v}`).join("\n") + "\n",
-  { mode: 0o600 }
-);
-chmodSync(ENV_FILE, 0o600);
-
-console.log(`Wrote ${ENV_FILE} and the "${TEMPLATE}" Clerk JWT template.`);
+});
 if (keys.created) {
   console.log("Created a temporary Clerk development instance. To keep it, claim it at:");
   console.log(`  ${keys.claimUrl}`);
 }
+
+await upsertTemplate(keys.sk, status.JWT_SECRET);
+writeEnvFile(written, { NEXT_PUBLIC_CLERK_SUPABASE_JWT_TEMPLATE: TEMPLATE });
+
+console.log(`Wrote ${ENV_FILE} and the "${TEMPLATE}" Clerk JWT template.`);
 console.log("Next: npm run dev, then open http://localhost:3000");
