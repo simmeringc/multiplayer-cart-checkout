@@ -367,6 +367,10 @@ export type Database = {
         Args: { p_product_id: string; p_quantity: number };
         Returns: Json;
       };
+      adjust_cart_item: {
+        Args: { p_delta: number; p_item_id: string };
+        Returns: Json;
+      };
       cancel_checkout: { Args: { p_order_id: string }; Returns: Json };
       confirm_checkout: { Args: { p_order_id: string }; Returns: Json };
       current_app_user_id: {

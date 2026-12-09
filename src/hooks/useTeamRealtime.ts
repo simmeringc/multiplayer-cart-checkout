@@ -40,7 +40,7 @@ export function useTeamRealtime(team: Team | undefined) {
 
     const subscribe = () => {
       const ch: RealtimeChannel = supabase
-        .channel(`team:${orgId}`, { config: { presence: { key: meId } } })
+        .channel(`team:${orgId}`, { config: { private: true, presence: { key: meId } } })
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "carts", filter: `org_id=eq.${orgId}` },

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { toast } from "sonner";
 import { Minus, Plus, Trash2, Loader2, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useUpdateCartItem, useRemoveCartItem } from "@/hooks/useCart";
+import { useAdjustCartItem, useRemoveCartItem } from "@/hooks/useCart";
 import { formatPrice } from "@/lib/utils/format";
 
 interface CartItemRowProps {
@@ -18,21 +18,17 @@ interface CartItemRowProps {
 }
 
 export function CartItemRow({ id, productName, productPrice, productImageUrl, quantity, orgId, locked }: CartItemRowProps) {
-  const updateItem = useUpdateCartItem(orgId);
+  const adjustItem = useAdjustCartItem(orgId);
   const removeItem = useRemoveCartItem(orgId);
 
   const onError = (error: Error) => toast.error(error.message);
 
   const handleDecrement = () => {
-    if (quantity <= 1) {
-      removeItem.mutate(id, { onError });
-    } else {
-      updateItem.mutate({ itemId: id, quantity: quantity - 1 }, { onError });
-    }
+    adjustItem.mutate({ itemId: id, delta: -1 }, { onError });
   };
 
   const handleIncrement = () => {
-    updateItem.mutate({ itemId: id, quantity: quantity + 1 }, { onError });
+    adjustItem.mutate({ itemId: id, delta: 1 }, { onError });
   };
 
   const handleRemove = () => {
@@ -85,7 +81,7 @@ export function CartItemRow({ id, productName, productPrice, productImageUrl, qu
           {formatPrice(productPrice * quantity)}
         </p>
         <Button
-          aria-label={`Remove from cart of ${productName}`}
+          aria-label={`Remove ${productName} from the cart`}
           variant="ghost"
           size="icon"
           className="h-8 w-8 text-muted-foreground hover:text-destructive"

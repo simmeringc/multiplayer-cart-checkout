@@ -124,6 +124,42 @@ describe("shared cart", () => {
     expect(await cartContents(db, teamId)).toEqual({});
   });
 
+  it("adds up +/- presses from teammates at the same moment", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 3]);
+    const { rows } = await db.query("select id from public.cart_items");
+    const other = await connect();
+    try {
+      const results = await Promise.all([
+        rpc(db, ALEX, "adjust_cart_item", [rows[0].id, 1]),
+        rpc(other, SAM, "adjust_cart_item", [rows[0].id, 1]),
+      ]);
+      expect(results.every((r) => r.ok)).toBe(true);
+    } finally {
+      await other.end();
+    }
+    expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 5 });
+    expect(await rpc(db, SAM, "adjust_cart_item", [rows[0].id, 0])).toEqual({
+      error: "invalid_quantity",
+    });
+    expect(await rpc(db, OUTSIDER, "adjust_cart_item", [rows[0].id, 1])).toEqual({
+      error: "item_not_found",
+    });
+    expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 5 });
+    expect(await rpc(db, SAM, "adjust_cart_item", [rows[0].id, -5])).toMatchObject({ ok: true });
+    expect(await cartContents(db, teamId)).toEqual({});
+  });
+
+  it("names people without a name by their email, minus any +tag", async () => {
+    const { rows } = await db.query(
+      "select public.provision_user('user_noname', 'nia+clerk_test@example.com', '', '') as result"
+    );
+    const { rows: named } = await db.query(
+      "select u.first_name, o.name from public.users u join public.organization_members m on m.user_id = u.id join public.organizations o on o.id = m.organization_id where o.id = $1",
+      [rows[0].result.org_id]
+    );
+    expect(named[0]).toEqual({ first_name: "nia", name: "nia's team" });
+  });
+
   it("bumps the cart row on every write so one Realtime subscription sees it", async () => {
     const before = await db.query("select updated_at from public.carts where org_id = $1", [teamId]);
     await rpc(db, SAM, "add_to_cart", [cola, 1]);

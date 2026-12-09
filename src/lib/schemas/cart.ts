@@ -5,9 +5,12 @@ export const addToCartSchema = z.object({
   quantity: z.number().int().min(1).max(99),
 });
 
-export const updateCartItemSchema = z.object({
-  quantity: z.number().int().min(0).max(999),
-});
+// Either a new total or a change. The cart's +/- buttons send a change, so
+// two teammates pressing "+" at the same time add two.
+export const updateCartItemSchema = z.union([
+  z.object({ quantity: z.number().int().min(0).max(999) }).strict(),
+  z.object({ delta: z.number().int().min(-99).max(99).refine((d) => d !== 0) }).strict(),
+]);
 
 export const toggleCartLockSchema = z.object({
   locked: z.boolean(),

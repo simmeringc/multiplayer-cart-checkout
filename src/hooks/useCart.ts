@@ -79,15 +79,17 @@ export function useAddToCart(orgId: string | null | undefined) {
   );
 }
 
-export function useUpdateCartItem(orgId: string | null | undefined) {
+export function useAdjustCartItem(orgId: string | null | undefined) {
   return useCartMutation(
     orgId,
-    ({ itemId, quantity }: { itemId: string; quantity: number }) =>
-      apiFetch(`/api/cart/items/${itemId}`, { method: "PATCH", body: JSON.stringify({ quantity }) }),
-    (cart, { itemId, quantity }) => ({
+    ({ itemId, delta }: { itemId: string; delta: number }) =>
+      apiFetch(`/api/cart/items/${itemId}`, { method: "PATCH", body: JSON.stringify({ delta }) }),
+    (cart, { itemId, delta }) => ({
       ...cart,
       cart_items: cart.cart_items
-        .map((item) => (item.id === itemId ? { ...item, quantity } : item))
+        .map((item) =>
+          item.id === itemId ? { ...item, quantity: Math.min(999, item.quantity + delta) } : item
+        )
         .filter((item) => item.quantity > 0),
     })
   );
