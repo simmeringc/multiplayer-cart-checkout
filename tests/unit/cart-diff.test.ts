@@ -55,6 +55,23 @@ describe("computeCartDiff", () => {
     expect(diff.items.find((i) => i.product_id === "c")!.price_changed).toBe(false);
   });
 
+  it("shows the net change, not the history of edits", () => {
+    // Removed and added back, or raised and lowered again: nothing to report.
+    const snapshot = [line("a", "Cola", 150, 2), line("b", "Chips", 125, 3)];
+    const current = [line("a", "Cola", 150, 2), line("b", "Chips", 125, 3)];
+    const diff = computeCartDiff("order-1", snapshot, current);
+    expect(diff.summary).toMatchObject({ added: 0, removed: 0, increased: 0, decreased: 0, unchanged: 2 });
+
+    // Removed and added back with a different quantity: a quantity change.
+    const changed = computeCartDiff("order-1", snapshot, [line("a", "Cola", 150, 5), line("b", "Chips", 125, 3)]);
+    expect(changed.items.find((i) => i.product_id === "a")).toMatchObject({ status: "increased" });
+  });
+
+  it("reports an emptied cart as every product removed", () => {
+    const diff = computeCartDiff("order-1", [line("a", "Cola", 150, 2)], []);
+    expect(diff.summary).toMatchObject({ removed: 1, added: 0 });
+  });
+
   it("returns items sorted by name", () => {
     const diff = computeCartDiff("o", [], [line("z", "Zebra Cakes", 1, 1), line("a", "Apples", 1, 1)]);
     expect(diff.items.map((i) => i.product_name)).toEqual(["Apples", "Zebra Cakes"]);

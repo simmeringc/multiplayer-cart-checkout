@@ -16,19 +16,24 @@ export default async function CheckoutPage() {
 
   const pending = status.order;
 
-  if (!pending.is_mine) {
-    return (
-      <div className="mx-auto max-w-4xl p-4 sm:p-8">
-        <CheckoutBlocker orgId={team.orgId} initialStatus={status} />
-      </div>
-    );
-  }
-
+  // Row level security limits this read to the team's own orders.
   const { data: items, error } = await supabase
     .from("order_items")
     .select("id, product_id, product_name, product_price, quantity, products(image_url)")
     .eq("order_id", pending.id);
   if (error) throw new Error(error.message);
+
+  if (!pending.is_mine) {
+    return (
+      <div className="mx-auto max-w-4xl p-4 sm:p-8">
+        <CheckoutBlocker
+          orgId={team.orgId}
+          initialStatus={status}
+          initialSnapshot={{ orderId: pending.id, items, totalAmount: pending.total_amount }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-4xl p-4 sm:p-8">

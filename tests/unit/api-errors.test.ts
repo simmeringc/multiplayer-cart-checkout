@@ -8,7 +8,14 @@ describe("database error codes", () => {
     expect(errorStatus("checkout_in_progress")).toBe(409);
     expect(errorStatus("not_checkout_owner")).toBe(403);
     expect(errorStatus("checkout_expired")).toBe(410);
+    expect(errorStatus("cart_has_retired_products")).toBe(409);
     expect(errorStatus("something_new")).toBe(400);
+  });
+
+  it("names the products that block a checkout", () => {
+    expect(
+      errorMessage({ error: "cart_has_retired_products", product_names: ["Gummy Bears", "Water"] })
+    ).toBe("Remove Gummy Bears, Water before checking out. It is no longer sold.");
   });
 
   it("name the teammate involved", () => {

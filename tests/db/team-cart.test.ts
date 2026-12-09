@@ -265,6 +265,10 @@ describe("shared cart", () => {
       "select (select count(*) from public.cart_items) + (select count(*) from public.orders) + (select count(*) from public.users where id <> public.current_app_user_id())"
     );
     expect(Number(seen)).toBe(0);
+    expect(
+      Number(await asUser<number>(db, OUTSIDER, "select count(*) from public.order_items"))
+    ).toBe(0);
+    expect(Number(await asUser<number>(db, null, "select count(*) from public.order_items"))).toBe(0);
     expect(await rpc(db, OUTSIDER, "confirm_checkout", [started.order_id])).toEqual({
       error: "order_not_found",
     });
@@ -345,6 +349,40 @@ describe("checkout", () => {
     expect(await cartContents(db, teamId)).toEqual({});
   });
 
+  it("lets teammates read the frozen snapshot, and nobody outside the team", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 4]);
+    await rpc(db, ALEX, "add_to_cart", [chips, 3]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    // Sam keeps shopping; the snapshot must not move.
+    await rpc(db, SAM, "add_to_cart", [cola, 2]);
+
+    const readItems = `select coalesce(jsonb_agg(jsonb_build_array(product_name, product_price, quantity) order by product_name), '[]'::jsonb)
+      from public.order_items where order_id = $1`;
+    const sees = (user: string) => asUser<unknown[]>(db, user, readItems, [started.order_id]);
+    expect(await sees(SAM)).toEqual([
+      ["Classic Cola", 150, 4],
+      ["Potato Chips", 125, 3],
+    ]);
+    expect(await sees(ALEX)).toEqual(await sees(SAM));
+    expect(await sees(OUTSIDER)).toEqual([]);
+    expect(await rpc(db, SAM, "get_checkout_status")).toMatchObject({
+      active: true,
+      order: { id: started.order_id, is_mine: false, total_amount: 975 },
+    });
+  });
+
+  it("does not let an admin pay for a teammate's checkout", async () => {
+    await rpc(db, SAM, "add_to_cart", [cola, 1]);
+    const started = await rpc(db, SAM, "start_checkout");
+    expect(await rpc(db, ALEX, "confirm_checkout", [started.order_id])).toEqual({
+      error: "not_checkout_owner",
+    });
+    const { rows } = await db.query("select status from public.orders where id = $1", [
+      started.order_id,
+    ]);
+    expect(rows[0].status).toBe("pending");
+  });
+
   it("only lets the shopper who started it pay, and only once", async () => {
     await rpc(db, ALEX, "add_to_cart", [cola, 1]);
     const started = await rpc(db, ALEX, "start_checkout");
@@ -396,6 +434,129 @@ describe("checkout", () => {
     expect(await rpc(db, SAM, "cancel_checkout", [again.order_id])).toEqual({
       error: "not_checkout_owner",
     });
+  });
+});
+
+describe("checking out again after a cancel or expiry", () => {
+  const snapshotOf = async (orderId: unknown) => {
+    const { rows } = await db.query(
+      "select product_name as name, quantity from public.order_items where order_id = $1 order by product_name",
+      [orderId]
+    );
+    return rows;
+  };
+
+  it("takes a fresh snapshot of the live cart and never restores the old one", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 2]);
+    const first = await rpc(db, ALEX, "start_checkout");
+    const firstSnapshot = await snapshotOf(first.order_id);
+    expect(await rpc(db, ALEX, "cancel_checkout", [first.order_id])).toMatchObject({ ok: true });
+
+    // The cart is the same shared cart, and teammates keep editing it.
+    await rpc(db, SAM, "add_to_cart", [chips, 3]);
+    await rpc(db, SAM, "add_to_cart", [cola, 1]);
+
+    const second = await rpc(db, ALEX, "start_checkout");
+    expect(second).toMatchObject({ ok: true });
+    expect(second.order_id).not.toBe(first.order_id);
+    expect(await snapshotOf(second.order_id)).toEqual([
+      { name: "Classic Cola", quantity: 3 },
+      { name: "Potato Chips", quantity: 3 },
+    ]);
+
+    // The first snapshot is untouched history, not an active checkout.
+    expect(await snapshotOf(first.order_id)).toEqual(firstSnapshot);
+    const { rows } = await db.query("select id, status from public.orders order by created_at");
+    expect(rows).toEqual([
+      { id: first.order_id, status: "cancelled" },
+      { id: second.order_id, status: "pending" },
+    ]);
+    expect(await rpc(db, ALEX, "confirm_checkout", [first.order_id])).toEqual({
+      error: "checkout_not_pending",
+      status: "cancelled",
+    });
+  });
+
+  it("starts again after an expiry, from the cart as it is now", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    const first = await rpc(db, ALEX, "start_checkout");
+    await db.query("update public.orders set expires_at = now() - interval '1 second'");
+    await rpc(db, SAM, "add_to_cart", [chips, 2]);
+
+    const second = await rpc(db, ALEX, "start_checkout");
+    expect(second).toMatchObject({ ok: true });
+    expect(await snapshotOf(second.order_id)).toEqual([
+      { name: "Classic Cola", quantity: 1 },
+      { name: "Potato Chips", quantity: 2 },
+    ]);
+    const { rows } = await db.query("select status from public.orders where id = $1", [
+      first.order_id,
+    ]);
+    expect(rows[0].status).toBe("expired");
+  });
+
+  it("still allows one active checkout per team, and respects the cart lock", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    const first = await rpc(db, ALEX, "start_checkout");
+    await rpc(db, ALEX, "cancel_checkout", [first.order_id]);
+
+    expect(await rpc(db, SAM, "set_cart_lock", [true])).toMatchObject({ ok: true });
+    expect(await rpc(db, ALEX, "start_checkout")).toMatchObject({ error: "cart_locked" });
+    await rpc(db, SAM, "set_cart_lock", [false]);
+
+    expect(await rpc(db, SAM, "start_checkout")).toMatchObject({ ok: true });
+    expect(await rpc(db, ALEX, "start_checkout")).toMatchObject({
+      error: "checkout_in_progress",
+    });
+  });
+});
+
+describe("checkout edge cases", () => {
+  it("refuses to snapshot a cart that holds a product no longer sold, and says which", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    await rpc(db, ALEX, "add_to_cart", [chips, 1]);
+    await db.query("update public.products set active = false where id = $1", [chips]);
+    try {
+      expect(await rpc(db, ALEX, "start_checkout")).toEqual({
+        error: "cart_has_retired_products",
+        product_names: ["Potato Chips"],
+      });
+      expect(Number((await db.query("select count(*) from public.orders")).rows[0].count)).toBe(0);
+    } finally {
+      await db.query("update public.products set active = true");
+    }
+  });
+
+  it("lets the shopper pay even if a teammate locks the cart meanwhile", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 2]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    await rpc(db, SAM, "add_to_cart", [chips, 1]);
+    expect(await rpc(db, SAM, "set_cart_lock", [true])).toMatchObject({ ok: true });
+    expect(await rpc(db, ALEX, "confirm_checkout", [started.order_id])).toMatchObject({ ok: true });
+    expect(await cartContents(db, teamId)).toEqual({ "Potato Chips": 1 });
+  });
+
+  it("gives the shopper's own latest ended checkout to the diff, and nothing after a payment", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    const first = await rpc(db, ALEX, "start_checkout");
+    await rpc(db, ALEX, "cancel_checkout", [first.order_id]);
+    const latest = `select id, status from public.orders where created_by = public.current_app_user_id() order by created_at desc limit 1`;
+    const row = async () => {
+      await db.query("begin");
+      try {
+        await db.query("set local role authenticated");
+        await db.query("select set_config('request.jwt.claims', $1, true)", [
+          JSON.stringify({ sub: ALEX, role: "authenticated" }),
+        ]);
+        return (await db.query(latest)).rows[0];
+      } finally {
+        await db.query("rollback");
+      }
+    };
+    expect(await row()).toEqual({ id: first.order_id, status: "cancelled" });
+    const second = await rpc(db, ALEX, "start_checkout");
+    await rpc(db, ALEX, "confirm_checkout", [second.order_id]);
+    expect(await row()).toEqual({ id: second.order_id, status: "paid" });
   });
 });
 

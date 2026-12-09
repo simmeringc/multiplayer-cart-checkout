@@ -11,6 +11,15 @@ interface CartDiffPanelProps {
   onDismiss: () => void;
 }
 
+// The snapshot is gone either way. The regular Check out button takes a new one.
+function endedNote(diff: CartDiffResponse) {
+  const time = diff.ended_at
+    ? new Date(diff.ended_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+    : null;
+  const what = diff.outcome === "expired" ? "expired" : "was cancelled";
+  return `The checkout ${what}${time ? ` at ${time}` : ""} and its snapshot is gone. Check out again to freeze the cart as it is now.`;
+}
+
 function StatusBadge({ status }: { status: string }) {
   switch (status) {
     case "added":
@@ -66,7 +75,8 @@ export function CartDiffPanel({ diff, onDismiss }: CartDiffPanelProps) {
           </div>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">No changes were made to the cart during checkout.</p>
+          <p className="text-sm text-muted-foreground">No net changes were made to the cart during checkout.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{endedNote(diff)}</p>
         </CardContent>
       </Card>
     );
@@ -96,6 +106,7 @@ export function CartDiffPanel({ diff, onDismiss }: CartDiffPanelProps) {
           </Button>
         </div>
         <p className="text-sm text-muted-foreground">{parts.join(", ")} since the checkout snapshot was taken.</p>
+        <p className="text-sm text-muted-foreground">{endedNote(diff)}</p>
       </CardHeader>
       <CardContent>
         <div>

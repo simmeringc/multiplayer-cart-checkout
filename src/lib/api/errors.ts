@@ -11,6 +11,7 @@ const STATUS: Record<string, number> = {
   cart_locked: 423,
   not_lock_holder: 403,
   cart_empty: 400,
+  cart_has_retired_products: 409,
   checkout_in_progress: 409,
   order_not_found: 404,
   checkout_not_pending: 409,
@@ -43,6 +44,12 @@ export function errorMessage(result: RpcResult): string {
       return `Only ${lockedBy} or a team admin can unlock the cart.`;
     case "cart_empty":
       return "The cart is empty.";
+    case "cart_has_retired_products": {
+      const names = Array.isArray(result.product_names) ? (result.product_names as string[]) : [];
+      return names.length
+        ? `Remove ${names.join(", ")} before checking out. It is no longer sold.`
+        : "Remove products that are no longer sold before checking out.";
+    }
     case "checkout_in_progress":
       return `${shopper} is already checking out.`;
     case "order_not_found":

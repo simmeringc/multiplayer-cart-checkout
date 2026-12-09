@@ -45,7 +45,12 @@ export function CountdownTimer({ expiresAt, onExpired }: CountdownTimerProps) {
   const isUrgent = remaining <= 60;
 
   return (
-    <Badge variant={isUrgent ? "destructive" : "outline"} className={isUrgent ? "font-bold" : ""}>
+    <Badge
+      role="timer"
+      aria-live="off"
+      variant={isUrgent ? "destructive" : "outline"}
+      className={isUrgent ? "font-bold" : ""}
+    >
       {formatTime(remaining)}
     </Badge>
   );

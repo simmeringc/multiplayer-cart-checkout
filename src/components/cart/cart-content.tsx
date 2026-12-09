@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -14,6 +15,17 @@ import { CartSummary } from "./cart-summary";
 import { CartLockToggle } from "./cart-lock-toggle";
 import { CartSnapshotPanel } from "./cart-snapshot-panel";
 import { CartDiffPanel } from "./cart-diff-panel";
+
+const DISMISSED_KEY = "cart-diff-dismissed";
+
+function readDismissed(): string[] {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(DISMISSED_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 interface CartContentProps {
   orgId: string;
@@ -30,16 +42,31 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
   const pending = checkoutStatus?.active ? checkoutStatus.order : null;
 
   // While a checkout is pending, show its frozen snapshot beside the live cart.
-  const pendingOrderId = pending && !cancelledOrderId ? pending.id : null;
+  const pendingOrderId = pending ? pending.id : null;
   const { data: pendingOrderDetail } = useOrder(pendingOrderId);
 
-  // After a cancel, show what teammates changed since the snapshot.
-  const effectiveCancelledOrderId = pending ? null : cancelledOrderId ?? null;
-  const { data: diff } = useCartDiff(effectiveCancelledOrderId);
+  // After a checkout ends without payment, show what teammates changed since
+  // its snapshot: the order in the link, else the shopper's latest one. The
+  // diff does not depend on whether a newer checkout has started since.
+  const [dismissed, setDismissed] = useState<string[]>(() =>
+    typeof window === "undefined" ? [] : readDismissed()
+  );
+  const { data: diffData } = useCartDiff(cancelledOrderId ?? "latest");
+  const diff = diffData && !dismissed.includes(diffData.order_id) ? diffData : undefined;
 
   function handleDismissDiff() {
-    queryClient.removeQueries({ queryKey: ["cart", "diff", cancelledOrderId] });
-    router.replace("/cart");
+    if (!diff) return;
+    const next = [...dismissed, diff.order_id].slice(-50);
+    setDismissed(next);
+    try {
+      window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
+    } catch {
+      // Private mode: the notice just comes back on the next visit.
+    }
+    if (cancelledOrderId) {
+      queryClient.removeQueries({ queryKey: ["cart", "diff", cancelledOrderId] });
+      router.replace("/cart");
+    }
   }
 
   if (isLoading) {
@@ -66,12 +93,13 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
 
   // Determine visual state
   const showSnapshot = !!pendingOrderId && !!pendingOrderDetail;
-  const showDiffPanel = !!effectiveCancelledOrderId && !!diff;
+  const showDiffPanel = !!diff;
 
   // Empty cart state (only if not in snapshot mode)
   if (items.length === 0 && !showSnapshot) {
     return (
       <div className="space-y-6">
+        {showDiffPanel && <CartDiffPanel diff={diff} onDismiss={handleDismissDiff} />}
         <div className="text-center py-12">
           <ShoppingCart className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
           <p className="text-muted-foreground mb-4">The team cart is empty.</p>
@@ -82,9 +110,6 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
             Browse products
           </Link>
         </div>
-        {showDiffPanel && (
-          <CartDiffPanel diff={diff} onDismiss={handleDismissDiff} />
-        )}
       </div>
     );
   }
@@ -122,24 +147,28 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
   // PENDING CHECKOUT: side-by-side layout
   if (showSnapshot) {
     return (
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-        <div className="space-y-6">
-          {cartItemsList}
-          <CartSummary items={items} orgId={orgId} isLocked={editingBlocked} lockedByName={lockedByName} />
-        </div>
-        <div>
-          <CartSnapshotPanel
-            items={pendingOrderDetail.order_items}
-            totalAmount={pendingOrderDetail.total_amount}
-          />
+      <div className="space-y-6">
+        {showDiffPanel && <CartDiffPanel diff={diff} onDismiss={handleDismissDiff} />}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+          <div className="space-y-6">
+            {cartItemsList}
+            <CartSummary items={items} orgId={orgId} isLocked={editingBlocked} lockedByName={lockedByName} />
+          </div>
+          <div>
+            <CartSnapshotPanel
+              items={pendingOrderDetail.order_items}
+              totalAmount={pendingOrderDetail.total_amount}
+            />
+          </div>
         </div>
       </div>
     );
   }
 
-  // POST-CANCEL or NORMAL: standard layout with optional diff panel below
+  // POST-CANCEL or NORMAL: standard layout, with the diff panel on top after a cancel
   return (
     <div className="space-y-6">
+      {showDiffPanel && <CartDiffPanel diff={diff} onDismiss={handleDismissDiff} />}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2">
           {cartItemsList}
@@ -148,9 +177,6 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
           <CartSummary items={items} orgId={orgId} isLocked={editingBlocked} lockedByName={lockedByName} />
         </div>
       </div>
-      {showDiffPanel && (
-        <CartDiffPanel diff={diff} onDismiss={handleDismissDiff} />
-      )}
     </div>
   );
 }

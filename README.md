@@ -10,16 +10,16 @@
 
 <p align="center">One shopping cart for a whole team, edited live by everyone, with a checkout only one person can run at a time.</p>
 
-Every add, removal and quantity change shows up in your teammates' open carts as it happens. When someone starts checkout, the order freezes into a snapshot: the rest of the team sees who is paying and for how long, keeps shopping without touching that order, and gets a clear list of what changed if the payment is cancelled.
+Every add, removal and quantity change shows up in your teammates' open carts as it happens. When someone starts checkout, the order freezes into a snapshot: the rest of the team sees who is paying and for how long, keeps shopping without touching that order, and gets a clear list of what changed if the checkout is cancelled or runs out of time.
 
 <a href="docs/screenshots/01-hero-checkout-blocker.png"><img src="docs/screenshots/01-hero-checkout-blocker.png" alt="Alex is checking out. Sam sees who, and when the cart opens again. Alex's browser shows the order review with three items and a 05:00 exposure timer; Sam's browser shows a waiting page saying Alex Demo is checking out, with a countdown"></a>
 
 ## Contents
 
-1. [Features](#features)
-2. [Real-time sync](#real-time-sync)
-3. [Screenshots](#screenshots)
-4. [Checkout flow](#checkout-flow)
+1. [Checkout flow](#checkout-flow)
+2. [Features](#features)
+3. [Real-time sync](#real-time-sync)
+4. [Screenshots](#screenshots)
 5. [Architecture](#architecture)
 6. [Tech stack](#tech-stack)
 7. [Getting started](#getting-started)
@@ -27,15 +27,41 @@ Every add, removal and quantity change shows up in your teammates' open carts as
 9. [Project structure](#project-structure)
 10. [Limitations](#limitations)
 
+## Checkout flow
+
+The team shares one live cart. Checkout never edits it until payment: it works on a frozen copy, so everyone can keep shopping.
+
+```mermaid
+stateDiagram-v2
+    state "Live cart (everyone edits)" as live
+    state "Checking out (frozen snapshot, shopper pays)" as pending
+    state "Cart with changes list (snapshot discarded)" as diff
+    [*] --> live
+    live --> pending: Check out
+    pending --> live: Shopper pays, snapshot quantities leave the cart
+    pending --> diff: Shopper or admin cancels, or 5 minutes pass
+    diff --> pending: Check out again, fresh snapshot
+    diff --> live: Dismiss the list
+```
+
+- **Start:** `start_checkout` copies the live cart into a snapshot, an order marked `pending`, and holds checkout for the team for five minutes. A partial unique index allows one `pending` order per team, and the checkout functions lock the cart row first, so concurrent requests run one at a time. A cart that still holds a product no longer sold is refused, and the message names it.
+- **Waiting page:** teammates who open checkout see who is paying, a countdown and the snapshot, read-only. They can keep editing the live cart, and the snapshot does not move.
+- **Pay:** `confirm_checkout` works only for the shopper who started the checkout, before the hold runs out. An admin cannot pay for someone else. Paying removes the snapshotted quantity of each product from the live cart and keeps anything added on top. It goes through even if a teammate locks the cart in the meantime.
+- **Cancel:** `cancel_checkout` works for the shopper or a team admin, who has a "Cancel their checkout" button on the waiting page. Leaving the team also cancels the shopper's order.
+- **Expiry:** the hold ends after five minutes. Expiry is applied the next time anyone starts, reads or cancels checkout, or opens the changes list. Open pages count down and check the status at zero, which expires the order and frees the cart.
+- **After a cancel or expiry:** the snapshot is discarded and never restored, and the live cart carries on untouched. The shopper returns to the cart with a "Changes during checkout" list on top: for each product, the net difference between the snapshot and the cart now, so a product removed and added back at the same quantity shows no change. The list stays until it is dismissed (remembered in that browser) or a day passes.
+- **Checking out again:** the regular Check out button starts a new order with a new snapshot of the cart as it is now. It is the same call as the first checkout, so the same rules apply.
+- **Snapshots are history:** they keep names and prices from checkout time, so later catalog changes never alter an order. "Order again" adds a paid order back to the cart and skips retired products.
+
 ## Features
 
 **One cart per team:** Changes from any teammate reach everyone's open cart without a refresh. Two people adding the same product share one line, and two people pressing "+" at once add two.
 
 <a href="docs/screenshots/02-realtime-cart-sync.png"><img src="docs/screenshots/02-realtime-cart-sync.png" alt="Sam adds a product and Alex's open cart updates"></a>
 
-**One checkout at a time:** Starting checkout snapshots the cart and holds checkout for five minutes. Teammates who open checkout see who is paying and a countdown instead of a second payment form. When two people press "Check out" at the same moment, the database lets exactly one of them through.
+**One checkout at a time:** Starting checkout snapshots the cart and holds checkout for five minutes. Teammates who open checkout see who is paying, a countdown and the snapshot of what they are paying for, instead of a second payment form. When two people press "Check out" at the same moment, the database lets exactly one of them through.
 
-**Keep shopping during checkout:** The cart stays editable while someone pays. Teammates see the frozen snapshot beside the live cart, and paying removes only what was in the snapshot, so anything added in the meantime waits for the next order.
+**Keep shopping during checkout:** The live cart and the snapshot are separate. Starting checkout copies the cart into a frozen snapshot that only the shopper can pay for. The live cart stays editable by everyone, and teammates see the snapshot beside it. When the shopper pays, only the snapshot's quantities leave the live cart, so anything added or raised in the meantime stays for the next order.
 
 <a href="docs/screenshots/05-cart-during-checkout.png"><img src="docs/screenshots/05-cart-during-checkout.png" alt="Sam's cart during Alex's checkout: the live cart on the left, the snapshot being paid for on the right"></a>
 
@@ -43,7 +69,7 @@ Every add, removal and quantity change shows up in your teammates' open carts as
 
 <a href="docs/screenshots/03-cart-lock.png"><img src="docs/screenshots/03-cart-lock.png" alt="Alex locks the cart and Sam can look but not edit"></a>
 
-**What changed while you paid:** Cancel a checkout and you get a diff against your snapshot: items added or removed, and changes in quantity or price.
+**What changed while you paid:** If the checkout is cancelled or runs out of time, the snapshot is discarded and the live cart carries on with everyone's edits. The shopper lands back on the cart with a list on top of what changed since the snapshot: products added or removed, and changes in quantity or price. Press Check out to start again with a fresh snapshot of the cart as it is now. The old snapshot never comes back.
 
 <a href="docs/screenshots/04-post-cancel-diff.png"><img src="docs/screenshots/04-post-cancel-diff.png" alt="Changes during checkout, shown after Alex cancels"></a>
 
@@ -78,30 +104,6 @@ Presence runs on a private Realtime channel for the team. A policy on `realtime.
 | <a href="docs/screenshots/09-order-detail.png"><img src="docs/screenshots/09-order-detail.png" alt="Order details"></a> Order details with "Order again" | <a href="docs/screenshots/13-mobile-cart.png"><img src="docs/screenshots/13-mobile-cart.png" alt="Mobile cart"></a> Cart on a phone |
 
 To see the whole flow in two browsers, from the first add to payment, watch the optional [walkthrough video (MP4)](docs/screenshots/multiplayer-walkthrough.mp4). Payment is simulated: "Confirm and pay" marks the order paid without a payment provider.
-
-## Checkout flow
-
-An order is created as `pending` when checkout starts and ends in exactly one of three states.
-
-```mermaid
-stateDiagram-v2
-    [*] --> pending: start_checkout
-    pending --> paid: confirm_checkout
-    pending --> cancelled: cancel_checkout
-    pending --> expired: 5 minutes pass
-    paid --> [*]
-    cancelled --> [*]
-    expired --> [*]
-```
-
-- `start_checkout` snapshots the cart and holds checkout for the team for five minutes.
-- `confirm_checkout` works only for the shopper who started it, before the hold runs out.
-- `cancel_checkout` works for that shopper or a team admin. Leaving the team also cancels the shopper's order.
-- A partial unique index allows at most one `pending` order per team, and the checkout functions lock the cart row first, so concurrent requests run one at a time.
-- Expiry is applied the next time anyone starts or reads checkout. Open pages count down and check the status at zero, which expires the order and frees the cart.
-- The snapshot keeps names and prices from checkout time, so later catalog changes never alter an order.
-- Paying removes the snapshotted quantity of each product and keeps anything added on top.
-- "Order again" adds a paid order back to the cart and skips retired products.
 
 ## Architecture
 
@@ -140,7 +142,7 @@ npm test
 npm run test:db
 ```
 
-`npm test` runs the unit tests for the cart diff, the countdown and error mapping. `npm run test:db` calls the database functions the way the API does, as the `authenticated` role with a user id in the JWT claims. It covers teams and invites, lock rules, team isolation, which user columns teammates can read, presence channel access, blocked direct writes, one checkout per team including two simultaneous attempts, simultaneous quantity changes, snapshot pricing, paying with items changed during checkout, expiry, cancel permissions and reorder. The database tests empty the app's tables, so run them only against the local stack, which `DATABASE_URL` points to by default.
+`npm test` runs the unit tests for the cart diff, the waiting page's snapshot, the countdown and error mapping. `npm run test:db` calls the database functions the way the API does, as the `authenticated` role with a user id in the JWT claims. It covers teams and invites, lock rules, team isolation, which user columns teammates can read, presence channel access, blocked direct writes, one checkout per team including two simultaneous attempts, simultaneous quantity changes, snapshot pricing, who can read a snapshot, paying with items changed during checkout, an admin who cannot pay, expiry, cancel permissions, checking out again with a fresh snapshot, retired products and reorder. The database tests empty the app's tables, so run them only against the local stack, which `DATABASE_URL` points to by default.
 
 ## Project structure
 

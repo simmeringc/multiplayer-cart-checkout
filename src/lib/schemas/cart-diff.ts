@@ -12,6 +12,10 @@ export interface CartDiffItem {
 
 export interface CartDiffResponse {
   order_id: string;
+  /** How the checkout ended. Its snapshot is gone either way. */
+  outcome?: "cancelled" | "expired";
+  /** When the checkout ended (ISO time). */
+  ended_at?: string;
   summary: {
     added: number;
     removed: number;

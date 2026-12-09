@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -17,7 +17,10 @@ import {
   TableFooter,
 } from "@/components/ui/table";
 import { CountdownTimer } from "./countdown-timer";
-import { useCancelCheckout, useCheckoutStatus, useConfirmPayment } from "@/hooks/useCheckout";
+import { checkoutStatusKey, useCancelCheckout, useCheckoutStatus, useConfirmPayment } from "@/hooks/useCheckout";
+import { ApiError, apiFetch } from "@/lib/api/client";
+import type { CheckoutStatusResponse } from "@/lib/schemas/checkout";
+import type { OrderDetail } from "@/hooks/useOrders";
 import { formatPrice } from "@/lib/utils/format";
 import { ProductThumb } from "@/components/products/product-thumb";
 
@@ -51,28 +54,73 @@ export function CheckoutReview({ order, orgId }: CheckoutReviewProps) {
   const busy =
     paying || cancelCheckout.isPending || cancelCheckout.isSuccess;
 
+  // However the checkout ends, find out how (paid, cancelled or expired) and
+  // send the shopper to the right place: the success page, or the cart with
+  // what teammates changed. One path for every way it can end.
+  const leavingRef = useRef(false);
+  async function goToOutcome() {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    try {
+      // Expiry is applied when the status is read, so read it first.
+      await queryClient.fetchQuery({
+        queryKey: checkoutStatusKey(orgId),
+        queryFn: () => apiFetch<CheckoutStatusResponse>("/api/checkout/status"),
+        staleTime: 0,
+      });
+      const ended = await queryClient.fetchQuery({
+        queryKey: ["orders", "detail", order.id],
+        queryFn: () => apiFetch<OrderDetail>(`/api/orders/${order.id}`),
+        staleTime: 0,
+      });
+      if (ended.status === "pending") {
+        // This browser's clock is ahead of the server's. The status check
+        // below sends the shopper on once the server expires the order.
+        leavingRef.current = false;
+        return;
+      }
+      if (ended.status === "paid") {
+        router.replace(`/checkout/success?order_id=${order.id}`);
+        return;
+      }
+      if (ended.status === "expired") {
+        toast.error("Checkout expired. The cart is open to the team again.");
+      } else {
+        toast.info("This checkout was cancelled. The cart is open to the team again.");
+      }
+    } catch {
+      // Fall through to the cart, which shows whatever it can.
+    }
+    router.replace(`/cart?cancelled_order=${order.id}`);
+  }
+
   // A team admin can cancel this checkout from another window.
   const endedElsewhere = !!status && !busy && (!status.active || status.order.id !== order.id);
   useEffect(() => {
-    if (!endedElsewhere) return;
-    toast.info("This checkout was ended by a teammate.");
-    router.replace("/cart");
-  }, [endedElsewhere, router]);
+    if (endedElsewhere) void goToOutcome();
+    // goToOutcome only reads stable values and refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [endedElsewhere]);
 
   function handleExpired() {
-    toast.error("Checkout expired. The cart is open to the team again.");
+    if (busy) return;
     queryClient.invalidateQueries({ queryKey: ["checkout"] });
-    router.push("/cart");
+    void goToOutcome();
   }
 
   async function handleCancel() {
     try {
       await cancelCheckout.mutateAsync(order.id);
+      leavingRef.current = true;
       toast.success("Checkout cancelled.");
       router.push(`/cart?cancelled_order=${order.id}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not cancel the checkout.");
       cancelCheckout.reset();
+      if (err instanceof ApiError && (err.status === 409 || err.status === 410)) {
+        void goToOutcome();
+        return;
+      }
+      toast.error(err instanceof Error ? err.message : "Could not cancel the checkout.");
     }
   }
 
@@ -84,8 +132,12 @@ export function CheckoutReview({ order, orgId }: CheckoutReviewProps) {
       await confirmPayment.mutateAsync(order.id);
       router.push(`/checkout/success?order_id=${order.id}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Payment failed.");
       setPaying(false);
+      if (err instanceof ApiError && (err.status === 409 || err.status === 410)) {
+        void goToOutcome();
+        return;
+      }
+      toast.error(err instanceof Error ? err.message : "Payment failed.");
       router.push("/cart");
     }
   }
