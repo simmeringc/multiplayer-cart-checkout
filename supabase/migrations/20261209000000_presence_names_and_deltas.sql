@@ -17,7 +17,11 @@ create policy "team_presence_write" on realtime.messages
   );
 
 -- Names: with no first or last name, use the part of the email before the @
--- and any +tag. Teammates never see a full email address.
+-- and any +tag. Signed-in users can read only the id and name columns of
+-- users, so teammates never see each other's email address or Clerk id.
+
+revoke select on public.users from anon, authenticated;
+grant select (id, first_name, last_name) on public.users to authenticated;
 
 create function app_private.email_name(p_email text)
 returns text
@@ -96,6 +100,10 @@ begin
   return jsonb_build_object('user_id', v_user_id, 'org_id', v_org_id, 'role', v_role);
 end;
 $$;
+
+update public.users
+set first_name = app_private.email_name(email)
+where first_name is null and last_name is null;
 
 -- Cart +/- buttons send a change, not a total, so two teammates pressing "+"
 -- at once add two. The result is capped at 999; 0 or less removes the item.

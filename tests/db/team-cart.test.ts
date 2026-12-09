@@ -149,6 +149,37 @@ describe("shared cart", () => {
     expect(await cartContents(db, teamId)).toEqual({});
   });
 
+  it("refuses quantity changes from others while the cart is locked", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    const { rows } = await db.query("select id from public.cart_items");
+    await rpc(db, ALEX, "set_cart_lock", [true]);
+    expect(await rpc(db, SAM, "adjust_cart_item", [rows[0].id, 1])).toMatchObject({
+      error: "cart_locked",
+    });
+    expect(await rpc(db, ALEX, "adjust_cart_item", [rows[0].id, 1])).toMatchObject({ ok: true });
+  });
+
+  it("shows teammates names but never their email or Clerk id", async () => {
+    await expect(asUser(db, SAM, "select first_name from public.users")).resolves.toBeDefined();
+    await expect(asUser(db, SAM, "select email from public.users")).rejects.toThrow(/permission denied/);
+    await expect(asUser(db, SAM, "select clerk_id from public.users")).rejects.toThrow(/permission denied/);
+  });
+
+  it("lets only team members use the team's presence channel", async () => {
+    const presence = (clerkId: string, topic: string) =>
+      asUser(
+        db,
+        clerkId,
+        `with t as (select set_config('realtime.topic', $1, true) as topic)
+         insert into realtime.messages (topic, extension, payload, event, private)
+         select topic, 'presence', '{}', 'probe', true from t
+         returning topic`,
+        [topic]
+      );
+    await expect(presence(SAM, `team:${teamId}`)).resolves.toBe(`team:${teamId}`);
+    await expect(presence(OUTSIDER, `team:${teamId}`)).rejects.toThrow(/row-level security/);
+  });
+
   it("names people without a name by their email, minus any +tag", async () => {
     const { rows } = await db.query(
       "select public.provision_user('user_noname', 'nia+clerk_test@example.com', '', '') as result"
@@ -207,7 +238,7 @@ describe("shared cart", () => {
     const seen = await asUser<number>(
       db,
       OUTSIDER,
-      "select (select count(*) from public.cart_items) + (select count(*) from public.orders) + (select count(*) from public.users where clerk_id <> 'user_outsider')"
+      "select (select count(*) from public.cart_items) + (select count(*) from public.orders) + (select count(*) from public.users where id <> public.current_app_user_id())"
     );
     expect(Number(seen)).toBe(0);
     expect(await rpc(db, OUTSIDER, "confirm_checkout", [started.order_id])).toEqual({
