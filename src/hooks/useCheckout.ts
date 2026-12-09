@@ -7,12 +7,20 @@ import type { CheckoutStatusResponse } from "@/lib/schemas/checkout";
 export const checkoutStatusKey = (orgId: string | null | undefined) =>
   ["checkout", "status", orgId] as const;
 
-// Kept fresh by Realtime (see useTeamRealtime); no polling.
+// Realtime keeps this fresh while a checkout is paid or cancelled. Expiry
+// happens on read, so nothing is pushed when the hold runs out: ask again just
+// after it ends, and every few seconds while the server still says pending.
+export function expiryRefetchDelay(status: CheckoutStatusResponse | undefined, now: number) {
+  if (!status?.active) return false;
+  return Math.max(2000, Date.parse(status.order.expires_at) - now + 1000);
+}
+
 export function useCheckoutStatus(orgId: string | null | undefined) {
   return useQuery({
     queryKey: checkoutStatusKey(orgId),
     queryFn: () => apiFetch<CheckoutStatusResponse>("/api/checkout/status"),
     enabled: !!orgId,
+    refetchInterval: (query) => expiryRefetchDelay(query.state.data, Date.now()),
   });
 }
 

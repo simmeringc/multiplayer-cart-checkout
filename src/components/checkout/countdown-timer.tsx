@@ -14,8 +14,9 @@ export function formatTime(totalSeconds: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
+// Rounds up, so the timer reads 00:00 only once the hold has actually run out.
 export function getRemainingSeconds(expiresAt: string, now: number): number {
-  return Math.max(0, Math.floor((new Date(expiresAt).getTime() - now) / 1000));
+  return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - now) / 1000));
 }
 
 export function CountdownTimer({ expiresAt, onExpired }: CountdownTimerProps) {
