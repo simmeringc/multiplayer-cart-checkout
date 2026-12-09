@@ -29,7 +29,7 @@ Every add, removal and quantity change shows up in your teammates' open carts as
 
 ## Features
 
-**One cart per team:** Changes from any teammate reach everyone's open cart without a refresh. Two people adding the same product share one line.
+**One cart per team:** Changes from any teammate reach everyone's open cart without a refresh. Two people adding the same product share one line, and two people pressing "+" at once add two.
 
 ![Sam adds a product and Alex's open cart updates](docs/screenshots/02-realtime-cart-sync.png)
 
@@ -53,9 +53,9 @@ Every add, removal and quantity change shows up in your teammates' open carts as
 
 ## Real-time sync
 
-Live updates use [Supabase Realtime](https://supabase.com/docs/guides/realtime). Each open page subscribes to changes on its team's `carts` and `orders` rows and refetches when one arrives. Nothing polls.
+Live updates use [Supabase Realtime](https://supabase.com/docs/guides/realtime). Each open page subscribes to changes on its team's `carts` and `orders` rows and refetches when one arrives. Nothing polls; the only timed request is one status check when a checkout hold runs out.
 
-The times below come from nine scripted runs with two signed-in users in two browsers on one cart, against a production build and the local Supabase stack on one machine. Each is the time from one user's click to the change appearing in the other user's open page. Every check passed in every run.
+The times below come from repeated scripted runs with two signed-in users in two browsers on one cart, against a production build and the local Supabase stack on one machine. Each is the time from one user's click to the change appearing in the other user's open page. Every check passed in every run.
 
 | Change made by one user | Seen by the other user after |
 | --- | --- |
@@ -68,7 +68,7 @@ The times below come from nine scripted runs with two signed-in users in two bro
 
 Expect more delay over a real network. Realtime briefly re-subscribes when a user's access token refreshes, and a change made in that window is not pushed. The app refetches the cart and checkout state as soon as the subscription is back, so the change arrives a second or two late instead of never.
 
-Presence uses a Realtime channel named after the team id. It carries only user ids and display names and is not covered by row level security, unlike the cart and order changes, which are.
+Presence runs on a private Realtime channel for the team. A policy on `realtime.messages` lets only members of that team join it, see who is online, or announce themselves.
 
 ## Screenshots
 
@@ -109,7 +109,7 @@ stateDiagram-v2
 
 - **Auth:** [Clerk](https://clerk.com) signs users in. Supabase accepts the Clerk session through a Clerk JWT template or Clerk's native Supabase integration, and row level security limits every read to the user's own team.
 - **Writes:** The browser never writes tables directly. Each action calls a Next.js route handler, which validates input with Zod and calls a `security definer` Postgres function. The function checks membership, lock and checkout rules in one transaction and returns a result code that the route maps to an HTTP status and message.
-- **Reads:** TanStack Query fetches through the same route handlers. Realtime events only invalidate queries, so the server stays the source of truth.
+- **Reads:** Server components load pages such as products and orders. The live parts (cart, checkout status, team) use TanStack Query against the same route handlers, and Realtime events only invalidate those queries, so the server stays the source of truth.
 - **Provisioning:** A user's row and personal team are created on their first request. An optional Clerk webhook keeps names and emails in sync.
 
 ## Tech stack
@@ -118,7 +118,7 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 with shadcn/ui, Ta
 
 ## Getting started
 
-You need Node.js 20.9 or newer (24 recommended, see `.nvmrc`) and Docker. No accounts or keys are required.
+You need Node.js 22.12 or newer (24 recommended, see `.nvmrc`) and Docker. No accounts or keys are required.
 
 ```bash
 git clone https://github.com/simmeringc/multiplayer-cart-checkout.git
@@ -142,7 +142,7 @@ npm test
 npm run test:db
 ```
 
-`npm test` runs the unit tests for the cart diff, the countdown and error mapping. `npm run test:db` calls the database functions the way the API does, as the `authenticated` role with a user id in the JWT claims. It covers teams and invites, lock rules, team isolation, blocked direct writes, one checkout per team including two simultaneous attempts, snapshot pricing, paying with items changed during checkout, expiry, cancel permissions and reorder. The database tests empty the app's tables, so run them only against the local stack, which `DATABASE_URL` points to by default.
+`npm test` runs the unit tests for the cart diff, the countdown and error mapping. `npm run test:db` calls the database functions the way the API does, as the `authenticated` role with a user id in the JWT claims. It covers teams and invites, lock rules, team isolation, blocked direct writes, one checkout per team including two simultaneous attempts, simultaneous quantity changes, snapshot pricing, paying with items changed during checkout, expiry, cancel permissions and reorder. The database tests empty the app's tables, so run them only against the local stack, which `DATABASE_URL` points to by default.
 
 ## Project structure
 
@@ -156,6 +156,7 @@ src/
     supabase/     Server, browser and admin clients
     team/         Current user and team lookup
     cart-diff.ts  Snapshot vs. live cart comparison
+  stores/         Client state (presence)
 supabase/
   migrations/     Tables, row level security, functions, Realtime publication
   seed.sql        Product catalog
@@ -171,5 +172,6 @@ docs/screenshots/ Images used in this README
 
 - Payment is simulated, and there is no inventory or shipping.
 - A user belongs to one team at a time. Joining another team leaves the current one, and a personal team left empty is deleted with its history.
+- A cart lock has no time limit. It ends when the holder or a team admin unlocks it, or when the holder leaves the team.
 - The sync times above were measured on one machine and will be higher over the internet.
 - Product images are generated illustrations, not real brands.
