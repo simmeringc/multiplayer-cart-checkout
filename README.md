@@ -59,7 +59,7 @@ The times below come from repeated scripted runs with two signed-in users in two
 
 | Change made by one user | Seen by the other user after |
 | --- | --- |
-| Add a product | 0.5 to 1.2 s |
+| Add a product | 0.5 to 1.7 s |
 | Change a quantity | 0.1 to 0.9 s |
 | Remove a product | 0.1 to 0.8 s |
 | Lock the cart | 0.3 to 0.8 s |
