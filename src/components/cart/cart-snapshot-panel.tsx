@@ -31,7 +31,7 @@ export function CartSnapshotPanel({ items, totalAmount }: CartSnapshotPanelProps
         </div>
       </CardHeader>
       <CardContent>
-        <ul>
+        <ul role="list">
           {sortedItems.map((item) => {
             const imageUrl = item.products?.image_url ?? null;
             return (

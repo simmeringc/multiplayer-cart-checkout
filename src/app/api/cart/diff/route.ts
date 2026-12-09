@@ -2,12 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { callRpc, jsonError, withTeam } from "@/lib/api/respond";
 import { computeCartDiff } from "@/lib/cart-diff";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { checkDiffEligible } from "@/lib/diff-eligibility";
 
 // What changed in the cart since a cancelled or expired checkout's snapshot.
 // `order_id=latest` means the caller's own most recent checkout, if it ended
-// without payment in the last day. A paid or pending checkout has no diff.
+// without payment in the last hour and no newer checkout has started. A paid
+// or pending checkout has no diff.
 export async function GET(req: NextRequest) {
   return withTeam(async ({ team, supabase }) => {
     const requested = req.nextUrl.searchParams.get("order_id");
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     await callRpc(supabase, "get_checkout_status");
 
     const select =
-      "id, status, created_by, updated_at, order_items(product_id, product_name, product_price, quantity)";
+      "id, status, created_by, created_at, updated_at, order_items(product_id, product_name, product_price, quantity)";
     const query = supabase.from("orders").select(select).eq("org_id", team.orgId);
     const { data: order, error } =
       requested === "latest"
@@ -32,20 +32,24 @@ export async function GET(req: NextRequest) {
         : await query.eq("id", requested as string).maybeSingle();
     if (error) throw new Error(error.message);
     if (!order) return jsonError("Checkout not found.", 404);
-    if (order.status === "pending" || order.status === "paid") {
-      // 409 for an explicit id so the page can tell this from a missing order.
-      return jsonError(
-        order.status === "paid" ? "This checkout was paid." : "This checkout is still open.",
-        requested === "latest" ? 404 : 409,
-        { status: order.status }
-      );
+    let hasNewerOrder = false;
+    if (requested === "latest") {
+      const { count, error: newerError } = await supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", team.orgId)
+        .gt("created_at", order.created_at);
+      if (newerError) throw new Error(newerError.message);
+      hasNewerOrder = (count ?? 0) > 0;
     }
-    if (
-      requested === "latest" &&
-      Date.now() - new Date(order.updated_at).getTime() > DAY_MS
-    ) {
-      return jsonError("Checkout not found.", 404);
-    }
+    const check = checkDiffEligible({
+      latest: requested === "latest",
+      status: order.status,
+      endedAt: order.updated_at,
+      hasNewerOrder,
+      now: Date.now(),
+    });
+    if (!check.ok) return jsonError(check.error, check.status, check.code ? { status: check.code } : {});
 
     const { data: cart, error: cartError } = await supabase
       .from("carts")

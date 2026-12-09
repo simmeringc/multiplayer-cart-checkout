@@ -10,7 +10,7 @@
 
 <p align="center">One shopping cart for a whole team, edited live by everyone, with a checkout only one person can run at a time.</p>
 
-Every add, removal and quantity change shows up in your teammates' open carts as it happens. When someone starts checkout, the order freezes into a snapshot: the rest of the team sees who is paying and for how long, keeps shopping without touching that order, and gets a clear list of what changed if the checkout is cancelled or runs out of time.
+Every add, removal and quantity change shows up in your teammates' open carts as it happens. When someone starts checkout, the order freezes into a snapshot: the rest of the team sees who is paying and for how long and keeps shopping without touching that order, and the shopper gets a clear list of what changed if the checkout is cancelled or runs out of time.
 
 <a href="docs/screenshots/01-hero-checkout-blocker.png"><img src="docs/screenshots/01-hero-checkout-blocker.png" alt="Alex is checking out. Sam sees who, and when the cart opens again. Alex's browser shows the order review with three items and a 05:00 exposure timer; Sam's browser shows a waiting page saying Alex Demo is checking out, with a countdown"></a>
 
@@ -45,13 +45,13 @@ stateDiagram-v2
 ```
 
 - **Start:** `start_checkout` copies the live cart into a snapshot, an order marked `pending`, and holds checkout for the team for five minutes. A partial unique index allows one `pending` order per team, and the checkout functions lock the cart row first, so concurrent requests run one at a time. A cart that still holds a product no longer sold is refused, and the message names it.
-- **Waiting page:** teammates who open checkout see who is paying, a countdown and the snapshot, read-only. They can keep editing the live cart, and the snapshot does not move.
+- **Waiting page:** Teammates who open checkout see who is paying, a countdown and the snapshot, read-only. They can keep editing the live cart, and the snapshot does not move.
 - **Pay:** `confirm_checkout` works only for the shopper who started the checkout, before the hold runs out. An admin cannot pay for someone else. Paying removes the snapshotted quantity of each product from the live cart and keeps anything added on top. It goes through even if a teammate locks the cart in the meantime.
 - **Cancel:** `cancel_checkout` works for the shopper or a team admin, who has a "Cancel their checkout" button on the waiting page. Leaving the team also cancels the shopper's order.
-- **Expiry:** the hold ends after five minutes. Expiry is applied the next time anyone starts, reads or cancels checkout, or opens the changes list. Open pages count down and check the status at zero, which expires the order and frees the cart.
-- **After a cancel or expiry:** the snapshot is discarded and never restored, and the live cart carries on untouched. The shopper returns to the cart with a "Changes during checkout" list on top: for each product, the net difference between the snapshot and the cart now, so a product removed and added back at the same quantity shows no change. The list stays until it is dismissed (remembered in that browser) or a day passes.
-- **Checking out again:** the regular Check out button starts a new order with a new snapshot of the cart as it is now. It is the same call as the first checkout, so the same rules apply.
-- **Snapshots are history:** they keep names and prices from checkout time, so later catalog changes never alter an order. "Order again" adds a paid order back to the cart and skips retired products.
+- **Expiry:** The hold ends after five minutes. Expiry is applied the next time anyone starts, reads or cancels checkout, or opens the changes list. Open pages count down and check the status at zero, which expires the order and frees the cart.
+- **After a cancel or expiry:** The snapshot is discarded and never restored, and the live cart carries on untouched. The shopper returns to the cart with a "Changes during checkout" list on top: for each product, the net difference between the snapshot and the cart now, so a product removed and added back at the same quantity shows no change. The list goes away when it is dismissed (remembered in that browser), when an hour has passed or when anyone starts a newer checkout.
+- **Checking out again:** The regular Check out button starts a new order with a new snapshot of the cart as it is now. It is the same call as the first checkout, so the same rules apply.
+- **Snapshots are history:** They keep names and prices from checkout time, so later catalog changes never alter an order. "Order again" adds a paid order back to the cart and skips retired products.
 
 ## Features
 
@@ -69,7 +69,7 @@ stateDiagram-v2
 
 <a href="docs/screenshots/03-cart-lock.png"><img src="docs/screenshots/03-cart-lock.png" alt="Alex locks the cart and Sam can look but not edit"></a>
 
-**What changed while you paid:** If the checkout is cancelled or runs out of time, the snapshot is discarded and the live cart carries on with everyone's edits. The shopper lands back on the cart with a list on top of what changed since the snapshot: products added or removed, and changes in quantity or price. Press Check out to start again with a fresh snapshot of the cart as it is now. The old snapshot never comes back.
+**What changed during checkout:** If the checkout is cancelled or runs out of time, the snapshot is discarded and the live cart carries on with everyone's edits. The shopper lands back on the cart with a list on top of what changed since the snapshot: products added or removed, and changes in quantity or price. Press Check out to start again with a fresh snapshot of the cart as it is now. The old snapshot never comes back.
 
 <a href="docs/screenshots/04-post-cancel-diff.png"><img src="docs/screenshots/04-post-cancel-diff.png" alt="Changes during checkout, shown after Alex cancels"></a>
 
@@ -155,7 +155,9 @@ src/
     api/          Route helpers: auth, validation, error codes
     supabase/     Server, browser and admin clients
     team/         Current user and team lookup
-    cart-diff.ts  Snapshot vs. live cart comparison
+    cart-diff.ts          Snapshot vs. live cart comparison
+    checkout-snapshot.ts  Which snapshot the waiting page shows
+    diff-eligibility.ts   When a changes list is available
   stores/         Client state (presence)
 supabase/
   migrations/     Tables, row level security, functions, Realtime publication

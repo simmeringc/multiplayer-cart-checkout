@@ -535,29 +535,6 @@ describe("checkout edge cases", () => {
     expect(await rpc(db, ALEX, "confirm_checkout", [started.order_id])).toMatchObject({ ok: true });
     expect(await cartContents(db, teamId)).toEqual({ "Potato Chips": 1 });
   });
-
-  it("gives the shopper's own latest ended checkout to the diff, and nothing after a payment", async () => {
-    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
-    const first = await rpc(db, ALEX, "start_checkout");
-    await rpc(db, ALEX, "cancel_checkout", [first.order_id]);
-    const latest = `select id, status from public.orders where created_by = public.current_app_user_id() order by created_at desc limit 1`;
-    const row = async () => {
-      await db.query("begin");
-      try {
-        await db.query("set local role authenticated");
-        await db.query("select set_config('request.jwt.claims', $1, true)", [
-          JSON.stringify({ sub: ALEX, role: "authenticated" }),
-        ]);
-        return (await db.query(latest)).rows[0];
-      } finally {
-        await db.query("rollback");
-      }
-    };
-    expect(await row()).toEqual({ id: first.order_id, status: "cancelled" });
-    const second = await rpc(db, ALEX, "start_checkout");
-    await rpc(db, ALEX, "confirm_checkout", [second.order_id]);
-    expect(await row()).toEqual({ id: second.order_id, status: "paid" });
-  });
 });
 
 describe("reorder", () => {

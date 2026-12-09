@@ -80,10 +80,7 @@ export function CheckoutBlocker({ orgId, initialStatus, initialSnapshot }: Check
                 variant="outline"
                 disabled={cancelCheckout.isPending}
                 onClick={() =>
-                  cancelCheckout.mutate(order.id, {
-                    onSuccess: () => toast.success("Checkout cancelled."),
-                    onError: (err) => toast.error(err.message),
-                  })
+                  cancelCheckout.mutate(order.id, { onError: (err) => toast.error(err.message) })
                 }
               >
                 Cancel their checkout

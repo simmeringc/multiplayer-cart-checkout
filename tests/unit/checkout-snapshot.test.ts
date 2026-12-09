@@ -16,11 +16,11 @@ describe("pickSnapshot", () => {
   });
 
   it("prefers the fetched order for the same checkout", () => {
-    const fetched = { id: "order-a", total_amount: 600, order_items: [{ ...cola, quantity: 4 }] };
+    const fetched = { id: "order-a", total_amount: 900, order_items: [{ ...cola, quantity: 6 }] };
     expect(pickSnapshot("order-a", fetched, rendered)).toEqual({
       orderId: "order-a",
-      items: fetched.order_items,
-      totalAmount: 600,
+      items: [{ ...cola, quantity: 6 }],
+      totalAmount: 900,
     });
   });
 

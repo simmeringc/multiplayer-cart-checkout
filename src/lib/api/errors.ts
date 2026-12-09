@@ -46,9 +46,8 @@ export function errorMessage(result: RpcResult): string {
       return "The cart is empty.";
     case "cart_has_retired_products": {
       const names = Array.isArray(result.product_names) ? (result.product_names as string[]) : [];
-      return names.length
-        ? `Remove ${names.join(", ")} before checking out. It is no longer sold.`
-        : "Remove products that are no longer sold before checking out.";
+      if (names.length === 0) return "Remove products that are no longer sold before checking out.";
+      return `Remove ${names.join(", ")} before checking out. ${names.length === 1 ? "It is" : "They are"} no longer sold.`;
     }
     case "checkout_in_progress":
       return `${shopper} is already checking out.`;

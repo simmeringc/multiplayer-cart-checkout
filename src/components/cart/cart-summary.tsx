@@ -47,6 +47,7 @@ export function CartSummary({ items, orgId, isLocked, lockedByName }: CartSummar
 
   function handleCheckoutExpired() {
     queryClient.invalidateQueries({ queryKey: checkoutStatusKey(orgId) });
+    queryClient.invalidateQueries({ queryKey: ["cart", "diff"] });
   }
 
   return (

@@ -113,7 +113,7 @@ export function CheckoutReview({ order, orgId }: CheckoutReviewProps) {
       await cancelCheckout.mutateAsync(order.id);
       leavingRef.current = true;
       toast.success("Checkout cancelled.");
-      router.push(`/cart?cancelled_order=${order.id}`);
+      router.replace(`/cart?cancelled_order=${order.id}`);
     } catch (err) {
       cancelCheckout.reset();
       if (err instanceof ApiError && (err.status === 409 || err.status === 410)) {
@@ -178,7 +178,7 @@ export function CheckoutReview({ order, orgId }: CheckoutReviewProps) {
                   <TableRow key={item.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <ProductThumb src={imageUrl} alt={item.product_name} size={40} />
+                        <ProductThumb src={imageUrl} alt="" size={40} />
                         <span className="font-medium">{item.product_name}</span>
                       </div>
                     </TableCell>

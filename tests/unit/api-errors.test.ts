@@ -15,7 +15,10 @@ describe("database error codes", () => {
   it("names the products that block a checkout", () => {
     expect(
       errorMessage({ error: "cart_has_retired_products", product_names: ["Gummy Bears", "Water"] })
-    ).toBe("Remove Gummy Bears, Water before checking out. It is no longer sold.");
+    ).toBe("Remove Gummy Bears, Water before checking out. They are no longer sold.");
+    expect(errorMessage({ error: "cart_has_retired_products", product_names: ["Water"] })).toBe(
+      "Remove Water before checking out. It is no longer sold."
+    );
   });
 
   it("name the teammate involved", () => {
