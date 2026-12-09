@@ -12,7 +12,7 @@
 
 Every add, removal and quantity change shows up in your teammates' open carts as it happens. When someone starts checkout, the order freezes into a snapshot: the rest of the team sees who is paying and for how long and keeps shopping without touching that order, and the shopper gets a clear list of what changed if the checkout is cancelled or runs out of time.
 
-<a href="docs/screenshots/01-hero-checkout-blocker.png"><img src="docs/screenshots/01-hero-checkout-blocker.png" alt="Alex is checking out. Sam sees who, and when the cart opens again. Alex's browser shows the order review with three items and a 05:00 exposure timer; Sam's browser shows a waiting page saying Alex Demo is checking out, with a countdown"></a>
+<a href="docs/screenshots/01-hero-checkout-blocker.png"><img src="docs/screenshots/01-hero-checkout-blocker.png" alt="Alex is checking out. Sam sees who, what they are paying for, and when the cart opens again. Alex's browser shows the order review with three items and a 05:00 expiry timer; Sam's browser shows a waiting page saying Alex Demo is checking out, with a countdown and a read-only snapshot of the three items and the total"></a>
 
 ## Contents
 
@@ -71,7 +71,7 @@ stateDiagram-v2
 
 **What changed during checkout:** If the checkout is cancelled or runs out of time, the snapshot is discarded and the live cart carries on with everyone's edits. The shopper lands back on the cart with a list on top of what changed since the snapshot: products added or removed, and changes in quantity or price. Press Check out to start again with a fresh snapshot of the cart as it is now. The old snapshot never comes back.
 
-<a href="docs/screenshots/04-post-cancel-diff.png"><img src="docs/screenshots/04-post-cancel-diff.png" alt="Changes during checkout, shown after Alex cancels"></a>
+<a href="docs/screenshots/04-post-cancel-diff.png"><img src="docs/screenshots/04-post-cancel-diff.png" alt="Changes during checkout, shown above the cart after Alex cancels: one product added, one removed, one quantity changed"></a>
 
 **Teams and presence:** Everyone starts with a personal team and can invite others with a link. Avatars in the navigation bar show who is online.
 
