@@ -29,18 +29,17 @@ function readEnvFile() {
   return { lines, env };
 }
 
-// Updates or appends each key and keeps every other line, comments included.
+// Updates every line that sets one of these keys (keeping any `export`),
+// appends the rest, and keeps every other line, comments included.
 function writeEnvFile(lines, values) {
-  const pending = new Map(Object.entries(values));
   const out = lines.map((line) => {
-    const match = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=/);
-    if (!match || !pending.has(match[1])) return line;
-    const value = pending.get(match[1]);
-    pending.delete(match[1]);
-    return `${match[1]}=${value}`;
+    const match = line.match(/^(\s*(?:export\s+)?)([A-Z0-9_]+)\s*=/);
+    if (!match || !(match[2] in values)) return line;
+    return `${match[1]}${match[2]}=${values[match[2]]}`;
   });
+  const present = new Set(out.map((line) => line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=/)?.[1]));
   while (out.length && out.at(-1) === "") out.pop();
-  for (const [key, value] of pending) out.push(`${key}=${value}`);
+  for (const [key, value] of Object.entries(values)) if (!present.has(key)) out.push(`${key}=${value}`);
   writeFileSync(ENV_FILE, out.join("\n") + "\n", { mode: 0o600 });
   chmodSync(ENV_FILE, 0o600);
   return out;

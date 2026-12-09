@@ -53,14 +53,14 @@ Every add, removal and quantity change shows up in your teammates' open carts as
 
 ## Real-time sync
 
-Live updates use [Supabase Realtime](https://supabase.com/docs/guides/realtime). Each open page subscribes to changes on its team's `carts` and `orders` rows and refetches when one arrives. Nothing polls; the only timed request is one status check when a checkout hold runs out.
+Live updates use [Supabase Realtime](https://supabase.com/docs/guides/realtime). Each open page subscribes to changes on its team's `carts` and `orders` rows and refetches when one arrives. Nothing polls while a checkout is open. When its hold runs out, the page checks the status until the server confirms it has expired.
 
 The times below come from repeated scripted runs with two signed-in users in two browsers on one cart, against a production build and the local Supabase stack on one machine. Each is the time from one user's click to the change appearing in the other user's open page. Every check passed in every run.
 
 | Change made by one user | Seen by the other user after |
 | --- | --- |
 | Add a product | 0.5 to 1.2 s |
-| Change a quantity | 0.1 to 0.8 s |
+| Change a quantity | 0.1 to 0.9 s |
 | Remove a product | 0.1 to 0.8 s |
 | Lock the cart | 0.3 to 0.8 s |
 | Start checkout (the "is checking out" banner appears) | 0.3 to 0.8 s |
@@ -142,7 +142,7 @@ npm test
 npm run test:db
 ```
 
-`npm test` runs the unit tests for the cart diff, the countdown and error mapping. `npm run test:db` calls the database functions the way the API does, as the `authenticated` role with a user id in the JWT claims. It covers teams and invites, lock rules, team isolation, blocked direct writes, one checkout per team including two simultaneous attempts, simultaneous quantity changes, snapshot pricing, paying with items changed during checkout, expiry, cancel permissions and reorder. The database tests empty the app's tables, so run them only against the local stack, which `DATABASE_URL` points to by default.
+`npm test` runs the unit tests for the cart diff, the countdown and error mapping. `npm run test:db` calls the database functions the way the API does, as the `authenticated` role with a user id in the JWT claims. It covers teams and invites, lock rules, team isolation, which user columns teammates can read, presence channel access, blocked direct writes, one checkout per team including two simultaneous attempts, simultaneous quantity changes, snapshot pricing, paying with items changed during checkout, expiry, cancel permissions and reorder. The database tests empty the app's tables, so run them only against the local stack, which `DATABASE_URL` points to by default.
 
 ## Project structure
 
