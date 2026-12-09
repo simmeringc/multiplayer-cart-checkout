@@ -157,6 +157,7 @@ describe("shared cart", () => {
       error: "cart_locked",
     });
     expect(await rpc(db, ALEX, "adjust_cart_item", [rows[0].id, 1])).toMatchObject({ ok: true });
+    expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 2 });
   });
 
   it("shows teammates names but never their email or Clerk id", async () => {
@@ -166,18 +167,41 @@ describe("shared cart", () => {
   });
 
   it("lets only team members use the team's presence channel", async () => {
-    const presence = (clerkId: string, topic: string) =>
-      asUser(
-        db,
-        clerkId,
-        `with t as (select set_config('realtime.topic', $1, true) as topic)
-         insert into realtime.messages (topic, extension, payload, event, private)
-         select topic, 'presence', '{}', 'probe', true from t
-         returning topic`,
-        [topic]
-      );
-    await expect(presence(SAM, `team:${teamId}`)).resolves.toBe(`team:${teamId}`);
-    await expect(presence(OUTSIDER, `team:${teamId}`)).rejects.toThrow(/row-level security/);
+    // Announce and read back as each caller, then roll back so no row stays.
+    async function presence(clerkId: string | null) {
+      const topic = `team:${teamId}`;
+      await db.query("begin");
+      try {
+        await db.query(clerkId ? "set local role authenticated" : "set local role anon");
+        if (clerkId) {
+          await db.query("select set_config('request.jwt.claims', $1, true)", [
+            JSON.stringify({ sub: clerkId, role: "authenticated" }),
+          ]);
+        }
+        await db.query("select set_config('realtime.topic', $1, true)", [topic]);
+        const canRead = async () =>
+          (await db.query("select count(*)::int as n from realtime.messages where topic = $1", [topic]))
+            .rows[0].n;
+        await db.query("savepoint s");
+        let wrote = true;
+        try {
+          await db.query(
+            "insert into realtime.messages (topic, extension, payload, event, private) values ($1, 'presence', '{}', 'probe', true)",
+            [topic]
+          );
+        } catch {
+          wrote = false;
+          await db.query("rollback to savepoint s");
+        }
+        const read = await canRead().catch(() => 0);
+        return { wrote, read };
+      } finally {
+        await db.query("rollback");
+      }
+    }
+    expect(await presence(SAM)).toEqual({ wrote: true, read: 1 });
+    expect(await presence(OUTSIDER)).toEqual({ wrote: false, read: 0 });
+    expect(await presence(null)).toEqual({ wrote: false, read: 0 });
   });
 
   it("names people without a name by their email, minus any +tag", async () => {

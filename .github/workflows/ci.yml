@@ -32,5 +32,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx supabase db start
+      # Postgres plus Realtime, whose schema the presence policies use.
+      - run: npx supabase start -x gotrue,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: npm run test:db
