@@ -20,7 +20,14 @@ export function useSupabaseBrowser() {
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
       {
-        accessToken: async () => (await getToken(supabaseTokenOptions)) ?? null,
+        // getToken throws while offline; Realtime retries once it is back.
+        accessToken: async () => {
+          try {
+            return (await getToken(supabaseTokenOptions)) ?? null;
+          } catch {
+            return null;
+          }
+        },
         auth: { persistSession: false },
       }
     );
