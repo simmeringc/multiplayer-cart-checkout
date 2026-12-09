@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useSupabaseBrowser } from "@/lib/supabase/client";
 import { usePresenceStore } from "@/stores/usePresenceStore";
 import type { Team } from "./useTeam";
@@ -34,51 +35,66 @@ export function useTeamRealtime(team: Team | undefined) {
 
   useEffect(() => {
     if (!supabase || !orgId || !meId) return;
+    let channel: RealtimeChannel | null = null;
+    let cancelled = false;
 
-    const channel = supabase
-      .channel(`team:${orgId}`, { config: { presence: { key: meId } } })
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "carts", filter: `org_id=eq.${orgId}` },
-        () => {
-          queryClient.invalidateQueries({ queryKey: ["cart"] });
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "orders", filter: `org_id=eq.${orgId}` },
-        () => {
-          queryClient.invalidateQueries({ queryKey: ["checkout"] });
-          queryClient.invalidateQueries({ queryKey: ["orders"] });
-          queryClient.invalidateQueries({ queryKey: ["cart", "diff"] });
-        }
-      )
-      // Realtime re-subscribes to database changes whenever the access token
-      // is refreshed. Refetch after each (re)subscription so a change made
-      // during that gap is not missed.
-      .on("system", {}, (payload: { extension?: string; status?: string }) => {
-        if (payload?.extension === "postgres_changes" && payload.status === "ok") {
-          queryClient.invalidateQueries({ queryKey: ["cart"] });
-          queryClient.invalidateQueries({ queryKey: ["checkout"] });
-        }
-      })
-      .on("presence", { event: "sync" }, () => {
-        const online = Object.keys(channel.presenceState());
-        setOnlineUserIds(online);
-        // Someone we have not seen yet just joined the team.
-        if (online.some((id) => !memberIdsRef.current.has(id))) {
-          queryClient.invalidateQueries({ queryKey: ["team"] });
-        }
-      })
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          channel.track({ name: meNameRef.current ?? "Teammate", online_at: new Date().toISOString() });
-        }
+    const subscribe = () => {
+      const ch: RealtimeChannel = supabase
+        .channel(`team:${orgId}`, { config: { presence: { key: meId } } })
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "carts", filter: `org_id=eq.${orgId}` },
+          () => {
+            queryClient.invalidateQueries({ queryKey: ["cart"] });
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "orders", filter: `org_id=eq.${orgId}` },
+          () => {
+            queryClient.invalidateQueries({ queryKey: ["checkout"] });
+            queryClient.invalidateQueries({ queryKey: ["orders"] });
+            queryClient.invalidateQueries({ queryKey: ["cart", "diff"] });
+          }
+        )
+        // Realtime re-subscribes to database changes whenever the access token
+        // is refreshed. Refetch after each (re)subscription so a change made
+        // during that gap is not missed.
+        .on("system", {}, (payload: { extension?: string; status?: string }) => {
+          if (payload?.extension === "postgres_changes" && payload.status === "ok") {
+            queryClient.invalidateQueries({ queryKey: ["cart"] });
+            queryClient.invalidateQueries({ queryKey: ["checkout"] });
+          }
+        })
+        .on("presence", { event: "sync" }, () => {
+          const online = Object.keys(ch.presenceState());
+          setOnlineUserIds(online);
+          // Someone we have not seen yet just joined the team.
+          if (online.some((id) => !memberIdsRef.current.has(id))) {
+            queryClient.invalidateQueries({ queryKey: ["team"] });
+          }
+        })
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            ch.track({ name: meNameRef.current ?? "Teammate", online_at: new Date().toISOString() });
+          }
+        });
+      return ch;
+    };
+
+    // Load the user's token before joining. A channel that joins first is
+    // subscribed as anon, and row level security then hides every change.
+    supabase.realtime
+      .setAuth()
+      .catch(() => {})
+      .then(() => {
+        if (!cancelled) channel = subscribe();
       });
 
     return () => {
+      cancelled = true;
       setOnlineUserIds([]);
-      supabase.removeChannel(channel);
+      if (channel) supabase.removeChannel(channel);
     };
   }, [supabase, orgId, meId, queryClient, setOnlineUserIds]);
 }
