@@ -18,10 +18,13 @@ describe("checkDiffEligible", () => {
     expect(checkDiffEligible({ ...base, latest: true, status: "pending" })).toMatchObject({ ok: false, status: 404 });
   });
 
-  it("lets a link to one order show it however old it is, even after newer checkouts", () => {
-    expect(
-      checkDiffEligible({ ...base, endedAt: ended(3 * LATEST_WINDOW_MS), hasNewerOrder: true })
-    ).toEqual({ ok: true });
+  it("lets a link to one order show it however old it is", () => {
+    expect(checkDiffEligible({ ...base, endedAt: ended(3 * LATEST_WINDOW_MS) })).toEqual({ ok: true });
+  });
+
+  it("hides a list once a newer checkout exists, for a link as well as latest", () => {
+    expect(checkDiffEligible({ ...base, hasNewerOrder: true })).toMatchObject({ ok: false, status: 404 });
+    expect(checkDiffEligible({ ...base, status: "expired", hasNewerOrder: true })).toMatchObject({ ok: false, status: 404 });
   });
 
   it("keeps latest to a recent checkout that nobody has followed", () => {

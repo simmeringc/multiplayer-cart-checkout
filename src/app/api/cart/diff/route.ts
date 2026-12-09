@@ -6,8 +6,8 @@ import { checkDiffEligible } from "@/lib/diff-eligibility";
 
 // What changed in the cart since a cancelled or expired checkout's snapshot.
 // `order_id=latest` means the caller's own most recent checkout, if it ended
-// without payment in the last hour and no newer checkout has started. A paid
-// or pending checkout has no diff.
+// without payment in the last hour. A newer checkout makes any list out of
+// date, so it hides one for a link too. A paid or pending checkout has no diff.
 export async function GET(req: NextRequest) {
   return withTeam(async ({ team, supabase }) => {
     const requested = req.nextUrl.searchParams.get("order_id");
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     await callRpc(supabase, "get_checkout_status");
 
     const select =
-      "id, status, created_by, created_at, updated_at, order_items(product_id, product_name, product_price, quantity)";
+      "id, status, created_by, created_at, updated_at, expires_at, order_items(product_id, product_name, product_price, quantity)";
     const query = supabase.from("orders").select(select).eq("org_id", team.orgId);
     const { data: order, error } =
       requested === "latest"
@@ -32,20 +32,21 @@ export async function GET(req: NextRequest) {
         : await query.eq("id", requested as string).maybeSingle();
     if (error) throw new Error(error.message);
     if (!order) return jsonError("Checkout not found.", 404);
-    let hasNewerOrder = false;
-    if (requested === "latest") {
-      const { count, error: newerError } = await supabase
-        .from("orders")
-        .select("id", { count: "exact", head: true })
-        .eq("org_id", team.orgId)
-        .gt("created_at", order.created_at);
-      if (newerError) throw new Error(newerError.message);
-      hasNewerOrder = (count ?? 0) > 0;
-    }
+    // Once the team has started a newer checkout this list is out of date,
+    // whether it was asked for by link or as "latest".
+    const { count, error: newerError } = await supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", team.orgId)
+      .gt("created_at", order.created_at);
+    if (newerError) throw new Error(newerError.message);
+    const hasNewerOrder = (count ?? 0) > 0;
+    // An expired order ended when its hold ran out, not when expiry was applied.
+    const endedAt = order.status === "expired" ? order.expires_at : order.updated_at;
     const check = checkDiffEligible({
       latest: requested === "latest",
       status: order.status,
-      endedAt: order.updated_at,
+      endedAt,
       hasNewerOrder,
       now: Date.now(),
     });
@@ -76,7 +77,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       ...computeCartDiff(order.id, order.order_items, current),
       outcome: order.status === "expired" ? "expired" : "cancelled",
-      ended_at: order.updated_at,
+      ended_at: endedAt,
     });
   });
 }

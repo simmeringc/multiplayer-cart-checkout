@@ -17,9 +17,9 @@ interface DiffCheckInput {
 
 /**
  * Whether an order has a changes list to show. Only cancelled and expired
- * checkouts do. "Latest" is stricter than a link to one order: it also needs
- * the checkout to be recent and to be the team's newest, so a list that is
- * long out of date does not turn up on its own.
+ * checkouts do, and only while no newer checkout exists for the team. "Latest"
+ * is stricter than a link to one order: it also needs the checkout to be
+ * recent, so a list that is long out of date does not turn up on its own.
  */
 export function checkDiffEligible(input: DiffCheckInput): DiffCheck {
   if (input.status === "pending" || input.status === "paid") {
@@ -31,11 +31,11 @@ export function checkDiffEligible(input: DiffCheckInput): DiffCheck {
       code: input.status,
     };
   }
-  if (input.latest) {
-    const age = input.now - new Date(input.endedAt).getTime();
-    if (input.hasNewerOrder || age > LATEST_WINDOW_MS) {
-      return { ok: false, status: 404, error: "Checkout not found." };
-    }
+  if (input.hasNewerOrder) {
+    return { ok: false, status: 404, error: "Checkout not found." };
+  }
+  if (input.latest && input.now - new Date(input.endedAt).getTime() > LATEST_WINDOW_MS) {
+    return { ok: false, status: 404, error: "Checkout not found." };
   }
   return { ok: true };
 }

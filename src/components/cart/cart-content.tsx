@@ -47,7 +47,8 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
 
   // After a checkout ends without payment, show what teammates changed since
   // its snapshot: the order in the link, else the shopper's latest one. The
-  // diff does not depend on whether a newer checkout has started since.
+  // server stops returning it once a newer checkout starts, and the hook then
+  // clears it.
   const [dismissed, setDismissed] = useState<string[]>(() =>
     typeof window === "undefined" ? [] : readDismissed()
   );
