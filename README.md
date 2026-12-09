@@ -15,18 +15,18 @@ Everyone on a team edits one cart at the same time and sees each other's changes
 
 ## Contents
 
-1. [What makes it multiplayer](#what-makes-it-multiplayer)
-2. [How live is it](#how-live-is-it)
+1. [Real-time collaboration](#real-time-collaboration)
+2. [Real-time behavior](#real-time-behavior)
 3. [Walkthrough](#walkthrough)
-4. [How checkout works](#how-checkout-works)
+4. [Checkout flow](#checkout-flow)
 5. [Architecture](#architecture)
 6. [Tech stack](#tech-stack)
-7. [Running it locally](#running-it-locally)
-8. [Tests](#tests)
+7. [Getting started](#getting-started)
+8. [Testing](#testing)
 9. [Project structure](#project-structure)
 10. [Limitations](#limitations)
 
-## What makes it multiplayer
+## Real-time collaboration
 
 **One cart per team, synced live:** Adds, removals and quantity changes made by any teammate show up in everyone else's open cart without a refresh. Two people adding the same product merge into one line.
 
@@ -48,7 +48,7 @@ Everyone on a team edits one cart at the same time and sees each other's changes
 
 **Teams and presence:** Every user starts with a personal team and can invite others with a link. Avatars in the navigation bar show which teammates are online.
 
-## How live is it
+## Real-time behavior
 
 Live updates use [Supabase Realtime](https://supabase.com/docs/guides/realtime). The app subscribes to row changes on the team's `carts` and `orders` rows and refetches when one arrives. Nothing polls.
 
@@ -85,7 +85,7 @@ The same walkthrough as [an MP4](docs/screenshots/multiplayer-walkthrough.mp4).
 
 Payment is simulated: "Confirm and pay" marks the order paid. No payment provider is involved.
 
-## How checkout works
+## Checkout flow
 
 An order is created in `pending` when checkout starts and ends in exactly one of three states.
 
@@ -120,7 +120,7 @@ stateDiagram-v2
 
 Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 with shadcn/ui, TanStack Query, Zustand, Zod, Clerk, Supabase (Postgres, row level security, Realtime), Vitest.
 
-## Running it locally
+## Getting started
 
 Requirements: Node.js 20.9 or newer (24 recommended, see `.nvmrc`), Docker, and a free Clerk account.
 
@@ -153,13 +153,13 @@ Requirements: Node.js 20.9 or newer (24 recommended, see `.nvmrc`), Docker, and 
 
 To deploy, apply `supabase/migrations` to a hosted project, set the same environment variables in your host, and point the optional Clerk webhook (`user.created`, `user.updated`) at `/api/webhook/clerk` with its signing secret in `CLERK_WEBHOOK_SIGNING_SECRET`.
 
-## Tests
+## Testing
 
 ```bash
 npm run lint
 npm run typecheck
-npm test          # unit tests: cart diff, countdown, error mapping
-npm run test:db   # database tests against the local Supabase stack
+npm test # unit tests: cart diff, countdown, error mapping
+npm run test:db # database tests against the local Supabase stack
 ```
 
 The database tests call the functions the way the API does, as the `authenticated` role with a user id in the JWT claims. They cover teams and invites, lock rules, team isolation, blocked direct writes, one checkout per team including two simultaneous attempts, snapshot pricing, paying with items changed during checkout, expiry, cancel permissions and reorder. They truncate the app's tables, so run them against a local database only (`DATABASE_URL` defaults to the local stack).
@@ -168,21 +168,21 @@ The database tests call the functions the way the API does, as the `authenticate
 
 ```
 src/
-  app/                Pages and API route handlers (cart, checkout, orders, team)
-  components/         UI by feature: cart, checkout, orders, products, team
-  hooks/              Query hooks and useTeamRealtime (Realtime + presence)
+  app/  Pages and API route handlers (cart, checkout, orders, team)
+  components/  UI by feature: cart, checkout, orders, products, team
+  hooks/  Query hooks and useTeamRealtime (Realtime + presence)
   lib/
-    api/              Route helpers: auth, validation, error codes
-    supabase/         Server, browser and admin clients
-    team/             Current user and team lookup
-    cart-diff.ts      Snapshot vs. live cart comparison
+    api/  Route helpers: auth, validation, error codes
+    supabase/  Server, browser and admin clients
+    team/  Current user and team lookup
+    cart-diff.ts  Snapshot vs. live cart comparison
 supabase/
-  migrations/         Tables, row level security, functions, Realtime publication
-  seed.sql            Product catalog
+  migrations/  Tables, row level security, functions, Realtime publication
+  seed.sql  Product catalog
 tests/
-  unit/               Pure logic
-  db/                 Database functions and policies
-docs/screenshots/     Images used in this README
+  unit/  Pure logic
+  db/  Database functions and policies
+docs/screenshots/  Images used in this README
 ```
 
 ## Limitations
