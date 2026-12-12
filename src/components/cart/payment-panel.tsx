@@ -1,4 +1,5 @@
 import { CircleCheck, X } from "lucide-react";
+import { SnapshotLink } from "./snapshot-link";
 import { Button } from "@/components/ui/button";
 import type { PaymentDiff } from "@/lib/schemas/cart-diff";
 
@@ -38,6 +39,7 @@ export function PaymentPanel({ diff, onDismiss }: { diff: PaymentDiff; onDismiss
           ))}
         </tbody>
       </table>
+      <SnapshotLink orderId={diff.order_id} />
     </section>
   );
 }

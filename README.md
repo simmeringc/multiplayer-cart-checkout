@@ -46,6 +46,9 @@ showing the quantity before payment, how many were removed and how many were lef
 shows what’s different from the snapshot and who edited each item during checkout.
 Select **Check out** again to review a fresh snapshot of the current cart.
 
+Choose **View checkout snapshot** on either notice to see the original items, quantities and prices.
+You can also find the snapshot in **Orders** after you dismiss the notice.
+
 <details>
 <summary>What if someone removes an item during checkout?</summary>
 

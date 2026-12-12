@@ -51,8 +51,8 @@ export default async function OrderDetailPage({
   const creatorName = fullName(order.creator);
 
   return (
-    <div className="mx-auto max-w-4xl p-8 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto max-w-4xl p-4 sm:p-8 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Order details</h1>
         <div className="flex items-center gap-3">
           <Button variant="outline" asChild>
@@ -104,15 +104,15 @@ export default async function OrderDetailPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Items</CardTitle>
+          <CardTitle>Checkout snapshot</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Product</TableHead>
-                <TableHead className="text-right">Unit price</TableHead>
-                <TableHead className="text-right">Quantity</TableHead>
+                <TableHead className="hidden text-right sm:table-cell">Unit price</TableHead>
+                <TableHead className="text-right">Qty</TableHead>
                 <TableHead className="text-right">Line total</TableHead>
               </TableRow>
             </TableHeader>
@@ -123,11 +123,16 @@ export default async function OrderDetailPage({
                   <TableRow key={item.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <ProductThumb src={imageUrl} alt={item.product_name} size={40} />
-                        <span className="font-medium">{item.product_name}</span>
+                        <div className="hidden sm:block">
+                          <ProductThumb src={imageUrl} alt={item.product_name} size={40} />
+                        </div>
+                        <div className="whitespace-normal">
+                          <span className="font-medium">{item.product_name}</span>
+                          <p className="text-muted-foreground sm:hidden">{formatPrice(item.product_price)} each</p>
+                        </div>
                       </div>
                     </TableCell>
-                    <TableCell className="text-right">{formatPrice(item.product_price)}</TableCell>
+                    <TableCell className="hidden text-right sm:table-cell">{formatPrice(item.product_price)}</TableCell>
                     <TableCell className="text-right">{item.quantity}</TableCell>
                     <TableCell className="text-right">
                       {formatPrice(item.product_price * item.quantity)}
@@ -138,9 +143,10 @@ export default async function OrderDetailPage({
             </TableBody>
             <TableFooter>
               <TableRow>
-                <TableCell colSpan={3} className="font-semibold">
+                <TableCell colSpan={2} className="font-semibold">
                   Total
                 </TableCell>
+                <TableCell className="hidden sm:table-cell" />
                 <TableCell className="text-right font-semibold">
                   {formatPrice(order.total_amount)}
                 </TableCell>

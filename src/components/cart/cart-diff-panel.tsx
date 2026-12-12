@@ -2,6 +2,7 @@
 
 import { X, GitCompareArrows, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SnapshotLink } from "./snapshot-link";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils/format";
 import type { CartDiffResponse } from "@/lib/schemas/cart-diff";
@@ -76,6 +77,7 @@ export function CartDiffPanel({ diff, onDismiss }: CartDiffPanelProps) {
         <CardContent>
           <p className="text-sm text-muted-foreground">The cart matches the order you reviewed.</p>
           <p className="mt-1 text-sm text-muted-foreground">{endedNote(diff)}</p>
+          <SnapshotLink orderId={diff.order_id} />
         </CardContent>
       </Card>
     );
@@ -106,6 +108,7 @@ export function CartDiffPanel({ diff, onDismiss }: CartDiffPanelProps) {
         </div>
         <p className="text-sm text-muted-foreground">{parts.join(", ")} compared with your original order.</p>
         <p className="text-sm text-muted-foreground">{endedNote(diff)}</p>
+        <SnapshotLink orderId={diff.order_id} />
       </CardHeader>
       <CardContent>
         <div>
