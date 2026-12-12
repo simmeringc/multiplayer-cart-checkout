@@ -67,16 +67,23 @@ Edits that cancel each other out disappear. The list names only people who edite
 
 ## Features
 
-- **Shop together.** Invite teammates by link and see who is online. Two people adding the same product at once increase the same quantity by two.
-- **See who is paying.** Teammates can review the order and countdown. Only the shopper can pay. The shopper can cancel. An admin must confirm before cancelling someone else’s checkout. Leaving the team ends the shopper’s checkout.
-- **Reserve the cart.** A separate cart lock limits edits and new checkouts to the person who locked it. That person or an admin can unlock it. A checkout already underway can still finish.
-- **Repeat an order.** Order history keeps the original names and prices. **Order again** adds available products to the cart and skips retired ones. If a product already in the cart is retired, checkout names it so you can remove it.
+- **Shop together.** See who’s online and watch the cart update. If two people add one coffee each at the same time, the cart gains two coffees.
+- **Review an order in progress.** Select **View checkout** to see the snapshot and countdown while someone else checks out. Only the person who started checkout can pay.
+- **Cancel checkout.** You can cancel your own checkout. An admin can cancel someone else’s after confirming. If you leave the team, your open checkout ends.
+- **Lock the cart.** While you hold the lock, only you can edit the cart or start checkout. You or an admin can unlock it. An order already in progress can still finish.
+- **Track and repeat orders.** Order history and details update as each checkout ends. **Order again** adds available items at current prices and skips retired products.
 
 ## Real-time sync
 
-Live updates use [Supabase Realtime](https://supabase.com/docs/guides/realtime). Each open page subscribes to changes on its team's `carts` and `orders` rows and refetches when one arrives. Nothing polls while a checkout is open. When its hold runs out, the page checks the status until the server confirms it has expired.
+[Supabase Realtime](https://supabase.com/docs/guides/realtime) tells each open window when the
+team’s cart or orders change. The app then fetches the latest data. When the five-minute countdown
+ends, it checks the order until the server confirms the outcome.
 
-These earlier measurements used Clerk. They come from repeated scripted runs with two signed-in users in two browsers on one cart, against a production build and the local Supabase stack on one machine. Each is the time from one user's click to the change appearing in the other user's open page. Every check passed in every run.
+<details>
+<summary>How quickly do changes appear?</summary>
+
+Earlier tests used Clerk, a production build and local Supabase on one machine. These ranges measure
+the time from a click in one browser to the visible change in another.
 
 | Change made by one user | Seen by the other user after |
 | --- | --- |
@@ -87,18 +94,22 @@ These earlier measurements used Clerk. They come from repeated scripted runs wit
 | Start checkout (the "is checking out" banner appears) | 0.3 to 0.8 s |
 | Cancel checkout (the waiting page returns to the cart) | 0.3 to 0.4 s |
 
-Expect more delay over a real network. Realtime briefly re-subscribes when a user's access token refreshes, and a change made in that window is not pushed. The app refetches the cart and checkout state as soon as the subscription is back, so the change arrives a second or two late instead of never.
+Network latency can increase these times. After reconnecting, the app refreshes the cart,
+checkout status and any open order view to catch changes missed during the interruption.
 
-Presence runs on a private Realtime channel for the team. A policy on `realtime.messages` lets only members of that team join it, see who is online, or announce themselves.
+</details>
+
+Presence uses a private channel so only members of the same team can see who is online.
 
 ## Screenshots
 
-Open a full-size still to inspect either side of the checkout.
+Open a full-size screenshot from the local demo. The invite link uses an example code.
 
-- **Shopping** — [Catalog](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/12-products.png) · [Live updates](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/02-realtime-cart-sync.png) · [Locked cart](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/03-cart-lock.png) · [Mobile cart](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/13-mobile-cart.png)
-- **Checkout** — [Order review](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/06-checkout-review.png) · [Live cart](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/05-cart-during-checkout.png) · [Both shoppers](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/01-hero-checkout-blocker.png) · [Changes after cancellation](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/04-post-cancel-diff.png)
-- **Orders** — [Receipt](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/07-order-success.png) · [Order history](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/08-orders.png) · [Order again](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/09-order-detail.png)
-- **Team** — [Invite a teammate](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/10-team-invite.png) · [Join a team](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/11-join-team.png)
+- **Shopping** [Catalog](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/12-products.png?v=2) · [Shared cart](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/02-realtime-cart-sync.png?v=2) · [Mobile cart](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/13-mobile-cart.png?v=2) · [Locked cart](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/03-cart-lock.png?v=2)
+- **During checkout** [Your order](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/06-checkout-review.png?v=2) · [View someone else’s checkout](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/01-hero-checkout-blocker.png?v=2) · [Live cart and snapshot](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/05-cart-during-checkout.png?v=2)
+- **After checkout** [Changes after cancellation](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/04-post-cancel-diff.png?v=2) · [Receipt](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/07-order-success.png?v=2) · [What payment removed](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/15-payment-changes.png?v=2)
+- **Orders** [Order history](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/08-orders.png?v=2) · [Mobile order history](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/14-mobile-orders.png?v=2) · [Snapshot and reorder](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/09-order-detail.png?v=2)
+- **Team** [Invite link and online members](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/10-team-invite.png?v=2) · [Already on the team](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/11-join-team.png?v=2)
 
 The original [multiplayer-walkthrough.mp4](docs/screenshots/multiplayer-walkthrough.mp4) shows the earlier Clerk interface.
 
@@ -106,12 +117,12 @@ The original [multiplayer-walkthrough.mp4](docs/screenshots/multiplayer-walkthro
 
 The checkout functions in [20261208000300_team_functions.sql](supabase/migrations/20261208000300_team_functions.sql) lock the cart row before updating it.
 A unique index in [20261208000200_orders.sql](supabase/migrations/20261208000200_orders.sql) allows one pending order per team.
-At zero, open pages request an update. With no page open, the next checkout or changes request processes expiry.
+If all windows close, the next checkout status or cart comparison request processes any expired order.
 
 - **Sign-in.** [Supabase Auth](https://supabase.com/auth) runs locally in Docker. Alex and Sam have separate accounts and the same team. Row level security limits reads to team members.
-- **Attribution.** [20261211000000_checkout_editors.sql](supabase/migrations/20261211000000_checkout_editors.sql) records each person who changes a product’s quantity during an active checkout. Payment and later edits are excluded.
-- **Writes:** The browser never writes tables directly. Each action calls a Next.js route handler, which validates input with Zod and calls a `security definer` Postgres function. The function checks membership, lock and checkout rules in one transaction and returns a result code that the route maps to an HTTP status and message.
-- **Reads:** Server components load pages such as products and orders. The live parts (cart, checkout status, team) use TanStack Query against the same route handlers, and Realtime events only invalidate those queries, so the server stays the source of truth.
+- **Cart changes.** [20261211000000_checkout_editors.sql](supabase/migrations/20261211000000_checkout_editors.sql) records who edited each item during checkout. [20261211000100_cart_payment.sql](supabase/migrations/20261211000100_cart_payment.sql) captures what payment removed before further edits can change the counts.
+- **Writes.** Next.js routes validate requests and call Postgres functions. Each function applies the relevant membership, lock and checkout rules in one transaction.
+- **Reads.** TanStack Query refreshes the cart and checkout status. When an order changes, the app refreshes the open order history or matching detail page on the server.
 - **Optional Clerk integration.** A separately configured Clerk application can still provision users on their first visit. See [.env.example](.env.example). The local demo does not use Clerk.
 
 ## Tech stack
@@ -137,7 +148,7 @@ npm run dev
 ```
 
 Supabase loads the catalog and database migrations. [setup-local.mjs](scripts/setup-local.mjs)
-creates two shoppers and stores the local settings in the ignored `.env.local` file.
+creates accounts for Alex and Sam and stores the local settings in the ignored `.env.local` file.
 It leaves existing settings alone. Use a fresh clone if your current one has a Clerk configuration.
 
 ### Try checkout in two windows
@@ -149,10 +160,10 @@ It leaves existing settings alone. Use a fresh clone if your current one has a C
 5. Try again and cancel instead. Alex sees what changed, and all the coffees stay in the cart.
 
 Alex is the team admin. To try the admin confirmation, start checkout as Sam and select
-**View checkout** in Alex’s cart. Select the shopper’s name in the navigation bar to switch accounts.
-Use separate browser sessions to keep both shoppers active.
+**View checkout** in Alex’s cart. Select your name in the navigation bar to switch accounts.
+Use separate browser sessions to keep Alex and Sam signed in at the same time.
 
-The shopper picker runs only in development with local Supabase. Keep the demo on your computer.
+The account picker runs only in development with local Supabase. Keep the demo on your computer.
 To stop, press Control-C in the app terminal and run `npx supabase stop`. To return, run
 `npx supabase start` and `npm run dev`. After pulling new migrations, run `npx supabase migration up --local`.
 
@@ -164,7 +175,7 @@ npm run typecheck
 npm test
 ```
 
-Unit tests cover changes, countdowns, the waiting page and errors.
+Unit tests cover cart comparisons, countdowns, the waiting page, API responses and database test isolation.
 
 ### Database tests
 
@@ -201,15 +212,16 @@ supabase/
   migrations/     Tables, row level security, functions, Realtime publication
   seed.sql        Product catalog
 scripts/
-  setup-local.mjs Creates local shoppers and writes .env.local
+  setup-local.mjs Creates demo accounts and writes .env.local
 tests/
-  unit/           Pure logic
+  unit/           Logic, API responses and test isolation
   db/             Database functions and policies
 docs/screenshots/ Images used in this README
 ```
 
 ## Limitations
 
+- The local demo has two accounts on the same team. Invite links point to this computer.
 - Payment is simulated, and there is no inventory or shipping.
 - A user belongs to one team at a time. Joining another team leaves the current one, and a personal team left empty is deleted with its history.
 - A cart lock has no time limit. It ends when the holder or a team admin unlocks it, or when the holder leaves the team.
