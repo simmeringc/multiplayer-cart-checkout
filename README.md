@@ -1,14 +1,15 @@
-<h1 align="center">Multiplayer Cart Checkout</h1>
+<h1 align="center">
+  Multiplayer Cart Checkout<br>
+  <sub>Share a Cart in Real Time</sub>
+</h1>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/TypeScript-3178C6.svg" alt="TypeScript">
-  <img src="https://img.shields.io/badge/Next.js-000000.svg" alt="Next.js">
-  <img src="https://img.shields.io/badge/Supabase-3FCF8E.svg" alt="Supabase">
   <a href="https://github.com/simmeringc/multiplayer-cart-checkout/actions/workflows/ci.yml"><img src="https://github.com/simmeringc/multiplayer-cart-checkout/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <a href="package.json"><img src="https://img.shields.io/badge/TypeScript-3178C6.svg" alt="TypeScript"></a>
 </p>
 
-<p align="center">Everyone shops together. One person checks out. Nobody has to stop adding items.</p>
+Everyone can keep shopping while one person checks out.
 
 Alex starts checkout with two coffees. Sam adds a third while Alex reviews the order.
 If Alex pays, one coffee stays in the team cart. If Alex cancels, all three stay.
