@@ -8,11 +8,14 @@
   <a href="https://github.com/simmeringc/multiplayer-cart-checkout/actions/workflows/ci.yml"><img src="https://github.com/simmeringc/multiplayer-cart-checkout/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
-<p align="center">One shopping cart for a whole team, edited live by everyone, with a checkout only one person can run at a time.</p>
+<p align="center">Everyone shops together. One person checks out. Nobody has to stop adding items.</p>
 
-Every add, removal and quantity change shows up in your teammates' open carts as it happens. When someone starts checkout, the order freezes into a snapshot: the rest of the team sees who is paying and for how long and keeps shopping without touching that order, and the shopper gets a clear list of what changed if the checkout is cancelled or runs out of time.
+Alex starts checkout with two coffees. Sam adds a third while Alex reviews the order.
+If Alex pays, one coffee stays in the team cart. If Alex cancels, all three stay.
 
-<a href="docs/screenshots/01-hero-checkout-blocker.png"><img src="docs/screenshots/01-hero-checkout-blocker.png" alt="Alex is checking out. Sam sees who, what they are paying for, and when the cart opens again. Alex's browser shows the order review with three items and a 05:00 expiry timer; Sam's browser shows a waiting page saying Alex Demo is checking out, with a countdown and a read-only snapshot of the three items and the total"></a>
+[Try it with two browser windows](#getting-started) on your computer. Payment is simulated.
+
+[![Sam sees the live team cart alongside the items Alex is buying](docs/screenshots/05-cart-during-checkout.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/05-cart-during-checkout.png)
 
 ## Contents
 
@@ -29,51 +32,47 @@ Every add, removal and quantity change shows up in your teammates' open carts as
 
 ## Checkout flow
 
-The team shares one live cart. Checkout never edits it until payment: it works on a frozen copy, so everyone can keep shopping.
+**Check out** saves a copy of the items, quantities and prices at that moment. This copy is the
+**checkout snapshot**. The shopper has five minutes to pay for exactly those items.
+Everyone can keep editing the live cart without changing the order.
 
 ```mermaid
-stateDiagram-v2
-    state "Live cart (everyone edits)" as live
-    state "Checking out (frozen snapshot, shopper pays)" as pending
-    state "Cart with changes list (snapshot discarded)" as diff
-    [*] --> live
-    live --> pending: Check out
-    pending --> live: Shopper pays, snapshot quantities leave the cart
-    pending --> diff: Shopper or admin cancels, or 5 minutes pass
-    diff --> pending: Regular Check out button, fresh snapshot of the live cart
-    diff --> live: Dismiss the list, an hour passes, or a newer checkout starts
+flowchart TD
+    A[Team shops in one live cart] -->|Check out| B[Shopper reviews a saved copy]
+    B -->|Confirm and pay| C[Subtract purchased quantities from the live cart]
+    C --> D[Shopper sees the receipt]
+    B -->|Cancel or time runs out| E[Return to the live cart with every edit intact]
+    E --> F[Show what changed since checkout began]
+    F -->|Check out again| G[Review a new copy of the current cart]
 ```
 
-- **Start:** `start_checkout` copies the live cart into a snapshot, an order marked `pending`, and holds checkout for the team for five minutes. A partial unique index allows one `pending` order per team, and the checkout functions lock the cart row first, so concurrent requests run one at a time. A cart that still holds a product no longer sold is refused, and the message names it.
-- **Waiting page:** Teammates who open checkout see who is paying, a countdown and the snapshot, read-only. They can keep editing the live cart, and the snapshot does not move.
-- **Pay:** `confirm_checkout` works only for the shopper who started the checkout, before the hold runs out. An admin cannot pay for someone else. Paying removes the snapshotted quantity of each product from the live cart and keeps anything added on top. It goes through even if a teammate locks the cart in the meantime.
-- **Cancel:** `cancel_checkout` works for the shopper or a team admin, who has a "Cancel their checkout" button on the waiting page. Leaving the team also cancels the shopper's order.
-- **Expiry:** The hold ends after five minutes. Expiry is applied the next time anyone starts, reads or cancels checkout, or opens the changes list. Open pages count down and check the status at zero, which expires the order and frees the cart.
-- **After a cancel or expiry:** The snapshot is discarded and never restored, and the live cart carries on untouched. The shopper returns to the cart with a "Changes during checkout" list on top: for each product, the net difference between the snapshot and the cart now, so a product removed and added back at the same quantity shows no change. The list goes away when it is dismissed (remembered in that browser), when an hour has passed or when anyone starts a newer checkout.
-- **Checking out again:** The regular Check out button starts a new order with a new snapshot of the cart as it is now. It is the same call as the first checkout, so the same rules apply.
-- **Snapshots are history:** They keep names and prices from checkout time, so later catalog changes never alter an order. "Order again" adds a paid order back to the cart and skips retired products.
+[![The shopper reviews the saved order, total and time left to pay](docs/screenshots/06-checkout-review.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/06-checkout-review.png)
+
+**If the shopper pays**, the cart subtracts the number ordered from each matching product, down to zero.
+Removing a product from the live cart during checkout does not remove it from the order.
+The shopper sees a receipt. There is no changes list after payment.
+
+**If checkout ends without payment**, nothing is removed or rolled back. The shopper sees
+**Changes during checkout** above the live cart. It compares the saved order with the cart now,
+including products added or removed and changes in quantity or price. Edits that cancel each other out
+do not appear.
+
+[![The shopper returns to the team cart with additions, removals and quantity changes listed above it](docs/screenshots/04-post-cancel-diff.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/04-post-cancel-diff.png)
+
+Dismiss the list to hide it in this browser. **Check out** always starts a new order from the
+current cart. For one hour, reopening the cart brings back the comparison unless you dismissed it.
+A direct link can show it for longer. Starting another checkout ends the comparison for everyone.
 
 ## Features
 
-**One cart per team:** Changes from any teammate reach everyone's open cart without a refresh. Two people adding the same product share one line, and two people pressing "+" at once add two.
+- **Shop together.** Invite teammates by link and see who is online. Two people adding the same product at once increase the same quantity by two.
+- **See who is paying.** Teammates can review the order and countdown. Only the shopper can pay. The shopper or a team admin can cancel. Leaving the team ends the shopper’s checkout.
+- **Reserve the cart.** A separate cart lock limits edits and new checkouts to the person who locked it. That person or an admin can unlock it. A checkout already underway can still finish.
+- **Repeat an order.** Order history keeps the original names and prices. **Order again** adds available products to the cart and skips retired ones. If a product already in the cart is retired, checkout names it so you can remove it.
 
-<a href="docs/screenshots/02-realtime-cart-sync.png"><img src="docs/screenshots/02-realtime-cart-sync.png" alt="Sam adds a product and Alex's open cart updates"></a>
-
-**One checkout at a time:** Starting checkout snapshots the cart and holds checkout for five minutes. Teammates who open checkout see who is paying, a countdown and the snapshot of what they are paying for, instead of a second payment form. When two people press "Check out" at the same moment, the database lets exactly one of them through.
-
-**Keep shopping during checkout:** The live cart and the snapshot are separate. Starting checkout copies the cart into a frozen snapshot that only the shopper can pay for. The live cart stays editable by everyone, and teammates see the snapshot beside it. When the shopper pays, only the snapshot's quantities leave the live cart, so anything added or raised in the meantime stays for the next order.
-
-<a href="docs/screenshots/05-cart-during-checkout.png"><img src="docs/screenshots/05-cart-during-checkout.png" alt="Sam's cart during Alex's checkout: the live cart on the left, the snapshot being paid for on the right"></a>
-
-**Cart lock:** Any teammate can lock the cart so only they can edit it or check out. The lock holder or a team admin can unlock it.
-
-<a href="docs/screenshots/03-cart-lock.png"><img src="docs/screenshots/03-cart-lock.png" alt="Alex locks the cart and Sam can look but not edit"></a>
-
-**What changed during checkout:** If the checkout is cancelled or runs out of time, the snapshot is discarded and the live cart carries on with everyone's edits. The shopper lands back on the cart with a list on top of what changed since the snapshot: products added or removed, and changes in quantity or price. Press Check out to start again with a fresh snapshot of the cart as it is now. The old snapshot never comes back.
-
-<a href="docs/screenshots/04-post-cancel-diff.png"><img src="docs/screenshots/04-post-cancel-diff.png" alt="Changes during checkout, shown above the cart after Alex cancels: one product added, one removed, one quantity changed"></a>
-
-**Teams and presence:** Everyone starts with a personal team and can invite others with a link. Avatars in the navigation bar show who is online.
+[Compare both shoppers’ checkout screens](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/01-hero-checkout-blocker.png) ·
+[See a live update](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/02-realtime-cart-sync.png) ·
+[See a locked cart](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/03-cart-lock.png)
 
 ## Real-time sync
 
@@ -96,16 +95,41 @@ Presence runs on a private Realtime channel for the team. A policy on `realtime.
 
 ## Screenshots
 
-| | |
-| --- | --- |
-| <a href="docs/screenshots/10-team-invite.png"><img src="docs/screenshots/10-team-invite.png" alt="Invite link and members"></a> Team page with invite link | <a href="docs/screenshots/11-join-team.png"><img src="docs/screenshots/11-join-team.png" alt="Join a team"></a> Joining from an invite link |
-| <a href="docs/screenshots/12-products.png"><img src="docs/screenshots/12-products.png" alt="Products"></a> Product catalog | <a href="docs/screenshots/06-checkout-review.png"><img src="docs/screenshots/06-checkout-review.png" alt="Checkout review"></a> The shopper's checkout review |
-| <a href="docs/screenshots/07-order-success.png"><img src="docs/screenshots/07-order-success.png" alt="Order confirmed"></a> Payment confirmed | <a href="docs/screenshots/08-orders.png"><img src="docs/screenshots/08-orders.png" alt="Orders"></a> Team order history |
-| <a href="docs/screenshots/09-order-detail.png"><img src="docs/screenshots/09-order-detail.png" alt="Order details"></a> Order details with "Order again" | <a href="docs/screenshots/13-mobile-cart.png"><img src="docs/screenshots/13-mobile-cart.png" alt="Mobile cart"></a> Cart on a phone |
+Open any image at full resolution or [watch the two-browser walkthrough](docs/screenshots/multiplayer-walkthrough.mp4).
 
-To see the whole flow in two browsers, from the first add to payment, watch the optional [walkthrough video (MP4)](docs/screenshots/multiplayer-walkthrough.mp4). Payment is simulated: "Confirm and pay" marks the order paid without a payment provider.
+### Invite a teammate
+
+[![Invite a teammate](docs/screenshots/10-team-invite.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/10-team-invite.png)
+
+### Join the team
+
+[![Join the team](docs/screenshots/11-join-team.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/11-join-team.png)
+
+### Browse products
+
+[![Browse products](docs/screenshots/12-products.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/12-products.png)
+
+### Edit the cart on a phone
+
+[![Edit the cart on a phone](docs/screenshots/13-mobile-cart.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/13-mobile-cart.png)
+
+### Confirm the order
+
+[![Confirm the order](docs/screenshots/07-order-success.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/07-order-success.png)
+
+### Find a past order
+
+[![Find a past order](docs/screenshots/08-orders.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/08-orders.png)
+
+### Order the same items again
+
+[![Order the same items again](docs/screenshots/09-order-detail.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/09-order-detail.png)
 
 ## Architecture
+
+The [checkout functions](supabase/migrations/20261208000300_team_functions.sql) lock the cart row before updating it.
+A [unique index](supabase/migrations/20261208000200_orders.sql) allows one pending order per team.
+At zero, open pages request an update. With no page open, the next checkout or changes request processes expiry.
 
 - **Auth:** [Clerk](https://clerk.com) signs users in. Supabase accepts the Clerk session through a Clerk JWT template or Clerk's native Supabase integration, and row level security limits every read to the user's own team.
 - **Writes:** The browser never writes tables directly. Each action calls a Next.js route handler, which validates input with Zod and calls a `security definer` Postgres function. The function checks membership, lock and checkout rules in one transaction and returns a result code that the route maps to an HTTP status and message.
@@ -114,22 +138,25 @@ To see the whole flow in two browsers, from the first add to payment, watch the 
 
 ## Tech stack
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 with shadcn/ui, TanStack Query, Zustand, Zod, Clerk, Supabase (Postgres, row level security, Realtime), Vitest.
+[Next.js](https://nextjs.org/) 16, [React](https://react.dev/) 19, [TypeScript](https://www.typescriptlang.org/),
+[Tailwind CSS](https://tailwindcss.com/) 4, [shadcn/ui](https://ui.shadcn.com/), [TanStack Query](https://tanstack.com/query/latest),
+[Zustand](https://zustand.docs.pmnd.rs/), [Zod](https://zod.dev/), [Clerk](https://clerk.com/),
+[Supabase](https://supabase.com/) and [Vitest](https://vitest.dev/).
 
 ## Getting started
 
-You need Node.js 22.12 or newer (24 recommended, see `.nvmrc`) and Docker. No accounts or keys are required.
+Use [Node.js](https://nodejs.org/) 24 and [Docker](https://www.docker.com/). Start Docker first.
 
 ```bash
 git clone https://github.com/simmeringc/multiplayer-cart-checkout.git
 cd multiplayer-cart-checkout
-npm install
+npm ci
 npx supabase start
 npm run setup
 npm run dev
 ```
 
-`npx supabase start` runs the Supabase stack in Docker, applies the migrations and seeds the catalog. `npm run setup` writes `.env.local`: it creates a temporary Clerk development instance and connects it to the local database. To use your own Clerk application instead, put its keys in `.env.local` before running setup.
+`npx supabase start` runs the Supabase stack in Docker, applies the migrations and seeds the catalog. `npm run setup` writes `.env.local`: it creates a temporary instance on Clerk’s servers and shares the local Supabase signing secret with Clerk to issue test logins. This path requires internet access. To use your own Clerk application instead, put its keys in `.env.local` before running setup.
 
 Open http://localhost:3000 and sign up as two users, one in a normal window and one in a private window. Clerk test addresses skip the email check: use any address like `alex+clerk_test@example.com` with the code `424242`. Copy the invite link from the first user's Team page and open it as the second.
 
