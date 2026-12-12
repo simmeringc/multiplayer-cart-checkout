@@ -34,24 +34,37 @@ If Alex pays, one coffee stays in the team cart. If Alex cancels, all three stay
 
 ## Checkout flow
 
-Select **Check out** to take a snapshot of the items, quantities and prices in the live cart.
-The shopper has five minutes to review it. Everyone can keep shopping. Starting checkout leaves the cart unchanged.
+**Check out** takes a snapshot of the cart’s items, quantities and prices. Alex has five minutes
+to review that order. Sam can keep shopping without changing what Alex pays.
 
-![Check out creates a snapshot. Pay to see the receipt and show teammates what left the cart, or return to the live cart with all edits intact.](docs/checkout-flow.svg)
+![Alex checks out with two coffees. Sam adds a third. The snapshot still has two. Paying leaves one coffee in the live cart. Cancelling or timing out leaves all three.](docs/checkout-flow.svg)
 
-**After payment**, the shopper gets a receipt. Teammates see who paid and how the cart changed.
-For example, Sam sees **3 coffees before · 2 removed · 1 left**. Those numbers stay fixed as the team keeps shopping.
+**After payment**, Alex gets a receipt. Sam sees who paid and a breakdown for each item
+showing the quantity before payment, how many were removed and how many were left. Later edits don’t change those numbers.
 
-The order always uses the snapshot. If Sam reduced the cart to one coffee before Alex paid for two,
-payment removes just that one. Products already gone from the cart stay out of the list.
+**After cancellation or timeout**, Alex returns to the live cart. **Changes since checkout began**
+shows what’s different from the snapshot and who edited each item during checkout.
+Select **Check out** again to review a fresh snapshot of the current cart.
 
-**After cancellation or timeout**, the shopper returns to the live cart with every edit intact.
-**Changes since checkout began** compares the snapshot with the cart now. It shows additions,
-removals, quantity and price changes, and who edited each product during checkout.
-Edits that cancel each other out disappear. Select **Check out** again for a fresh snapshot.
+<details>
+<summary>What if someone removes an item during checkout?</summary>
 
-Both notices can be dismissed in this browser. Reopening the cart shows the latest notice for up to
-an hour. A direct link to an unpaid comparison can work longer. Starting another checkout clears the notice.
+Alex still pays for the original order. If only one coffee is left when Alex pays for two,
+payment removes just that one. If both are already gone, the cart stays as it is.
+
+</details>
+
+<details>
+<summary>How long do the changes stay visible?</summary>
+
+Either notice can be dismissed in this browser. Reopening the cart brings it back for up to an hour
+unless you dismiss it or someone starts another checkout. A direct link to a cancelled or expired
+checkout can show the comparison for longer.
+
+The comparison updates as the cart changes. It shows additions, removals, quantity and price changes.
+Edits that cancel each other out disappear. The list names only people who edited items during checkout.
+
+</details>
 
 ## Features
 
