@@ -50,12 +50,13 @@ flowchart TD
 
 **If the shopper pays**, the cart subtracts the number ordered from each matching product, down to zero.
 Removing a product from the live cart during checkout does not remove it from the order.
-The shopper sees a receipt. There is no changes list after payment.
+The receipt shows what you paid and what’s in the team cart now. It updates as teammates shop.
 
 **If checkout ends without payment**, nothing is removed or rolled back. The shopper sees
-**Changes during checkout** above the live cart. It compares the saved order with the cart now,
+**Changes since checkout began** above the live cart. It compares the saved order with the cart now,
 including products added or removed and changes in quantity or price. Edits that cancel each other out
-do not appear.
+do not appear. Each changed product lists the shoppers who edited it during the five-minute hold.
+Edits after checkout can change the comparison but do not add names.
 
 [![The shopper returns to the team cart with additions, removals and quantity changes listed above it](docs/screenshots/04-post-cancel-diff.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/04-post-cancel-diff.png)
 
@@ -66,7 +67,7 @@ A direct link can show it for longer. Starting another checkout ends the compari
 ## Features
 
 - **Shop together.** Invite teammates by link and see who is online. Two people adding the same product at once increase the same quantity by two.
-- **See who is paying.** Teammates can review the order and countdown. Only the shopper can pay. The shopper or a team admin can cancel. Leaving the team ends the shopper’s checkout.
+- **See who is paying.** Teammates can review the order and countdown. Only the shopper can pay. The shopper can cancel. An admin must confirm before cancelling someone else’s checkout. Leaving the team ends the shopper’s checkout.
 - **Reserve the cart.** A separate cart lock limits edits and new checkouts to the person who locked it. That person or an admin can unlock it. A checkout already underway can still finish.
 - **Repeat an order.** Order history keeps the original names and prices. **Order again** adds available products to the cart and skips retired ones. If a product already in the cart is retired, checkout names it so you can remove it.
 
@@ -78,7 +79,7 @@ A direct link can show it for longer. Starting another checkout ends the compari
 
 Live updates use [Supabase Realtime](https://supabase.com/docs/guides/realtime). Each open page subscribes to changes on its team's `carts` and `orders` rows and refetches when one arrives. Nothing polls while a checkout is open. When its hold runs out, the page checks the status until the server confirms it has expired.
 
-The times below come from repeated scripted runs with two signed-in users in two browsers on one cart, against a production build and the local Supabase stack on one machine. Each is the time from one user's click to the change appearing in the other user's open page. Every check passed in every run.
+These earlier measurements used Clerk. They come from repeated scripted runs with two signed-in users in two browsers on one cart, against a production build and the local Supabase stack on one machine. Each is the time from one user's click to the change appearing in the other user's open page. Every check passed in every run.
 
 | Change made by one user | Seen by the other user after |
 | --- | --- |
@@ -95,7 +96,7 @@ Presence runs on a private Realtime channel for the team. A policy on `realtime.
 
 ## Screenshots
 
-Open any image at full resolution or [watch the two-browser walkthrough](docs/screenshots/multiplayer-walkthrough.mp4).
+Select an image for full resolution. The original walkthrough in [multiplayer-walkthrough.mp4](docs/screenshots/multiplayer-walkthrough.mp4) shows the earlier Clerk interface.
 
 ### Invite a teammate
 
@@ -127,25 +128,28 @@ Open any image at full resolution or [watch the two-browser walkthrough](docs/sc
 
 ## Architecture
 
-The [checkout functions](supabase/migrations/20261208000300_team_functions.sql) lock the cart row before updating it.
-A [unique index](supabase/migrations/20261208000200_orders.sql) allows one pending order per team.
+The checkout functions in [20261208000300_team_functions.sql](supabase/migrations/20261208000300_team_functions.sql) lock the cart row before updating it.
+A unique index in [20261208000200_orders.sql](supabase/migrations/20261208000200_orders.sql) allows one pending order per team.
 At zero, open pages request an update. With no page open, the next checkout or changes request processes expiry.
 
-- **Auth:** [Clerk](https://clerk.com) signs users in. Supabase accepts the Clerk session through a Clerk JWT template or Clerk's native Supabase integration, and row level security limits every read to the user's own team.
+- **Sign-in.** [Supabase Auth](https://supabase.com/auth) runs locally in Docker. Alex and Sam have separate accounts and the same team. Row level security limits reads to team members.
+- **Attribution.** [20261211000000_checkout_editors.sql](supabase/migrations/20261211000000_checkout_editors.sql) records each person who changes a product’s quantity during an active checkout. Payment and later edits are excluded.
 - **Writes:** The browser never writes tables directly. Each action calls a Next.js route handler, which validates input with Zod and calls a `security definer` Postgres function. The function checks membership, lock and checkout rules in one transaction and returns a result code that the route maps to an HTTP status and message.
 - **Reads:** Server components load pages such as products and orders. The live parts (cart, checkout status, team) use TanStack Query against the same route handlers, and Realtime events only invalidate those queries, so the server stays the source of truth.
-- **Provisioning:** A user's row and personal team are created on their first request. An optional Clerk webhook keeps names and emails in sync.
+- **Optional Clerk integration.** A separately configured Clerk application can still provision users on their first visit. See [.env.example](.env.example). The local demo does not use Clerk.
 
 ## Tech stack
 
 [Next.js](https://nextjs.org/) 16, [React](https://react.dev/) 19, [TypeScript](https://www.typescriptlang.org/),
 [Tailwind CSS](https://tailwindcss.com/) 4, [shadcn/ui](https://ui.shadcn.com/), [TanStack Query](https://tanstack.com/query/latest),
-[Zustand](https://zustand.docs.pmnd.rs/), [Zod](https://zod.dev/), [Clerk](https://clerk.com/),
+[Zustand](https://zustand.docs.pmnd.rs/), [Zod](https://zod.dev/), [Clerk](https://clerk.com/) for optional sign-in,
 [Supabase](https://supabase.com/) and [Vitest](https://vitest.dev/).
 
 ## Getting started
 
-Use [Node.js](https://nodejs.org/) 24 and [Docker](https://www.docker.com/). Start Docker first.
+Start [Docker](https://www.docker.com/) and use [Node.js](https://nodejs.org/) 24.
+The first run downloads dependencies and Docker images. The demo runs on your computer
+with no hosted accounts, email or payment provider.
 
 ```bash
 git clone https://github.com/simmeringc/multiplayer-cart-checkout.git
@@ -156,9 +160,24 @@ npm run setup
 npm run dev
 ```
 
-`npx supabase start` runs the Supabase stack in Docker, applies the migrations and seeds the catalog. `npm run setup` writes `.env.local`: it creates a temporary instance on Clerk’s servers and shares the local Supabase signing secret with Clerk to issue test logins. This path requires internet access. To use your own Clerk application instead, put its keys in `.env.local` before running setup.
+Supabase loads the catalog and database migrations. [setup-local.mjs](scripts/setup-local.mjs)
+creates two shoppers and stores the local settings in the ignored `.env.local` file.
+It leaves existing settings alone. Use a fresh clone if your current one has a Clerk configuration.
 
-Open http://localhost:3000 and sign up as two users, one in a normal window and one in a private window. Clerk test addresses skip the email check: use any address like `alex+clerk_test@example.com` with the code `424242`. Copy the invite link from the first user's Team page and open it as the second.
+### Try checkout in two windows
+
+1. Open [the local demo](http://127.0.0.1:3000) as **Alex**. Open the same address in a private window as **Sam**.
+2. As Alex, add two iced coffees, open **Cart** and select **Check out**.
+3. As Sam, increase the quantity to three. Alex still sees two on the order.
+4. Cancel as Alex to see Sam’s edit, or confirm payment to leave one coffee in the cart.
+
+Alex is the team admin. To try the admin confirmation, start checkout as Sam and select
+**View checkout** in Alex’s cart. Select the shopper’s name in the navigation bar to switch accounts.
+Use separate browser sessions to keep both shoppers active.
+
+The shopper picker runs only in development with local Supabase. Keep the demo on your computer.
+To stop, press Control-C in the app terminal and run `npx supabase stop`. To return, run
+`npx supabase start` and `npm run dev`. After pulling new migrations, run `npx supabase migration up --local`.
 
 ## Testing
 
@@ -166,10 +185,13 @@ Open http://localhost:3000 and sign up as two users, one in a normal window and 
 npm run lint
 npm run typecheck
 npm test
-npm run test:db
 ```
 
-`npm test` runs the unit tests for the cart diff, the waiting page's snapshot, the countdown and error mapping. `npm run test:db` calls the database functions the way the API does, as the `authenticated` role with a user id in the JWT claims. It covers teams and invites, lock rules, team isolation, which user columns teammates can read, presence channel access, blocked direct writes, one checkout per team including two simultaneous attempts, simultaneous quantity changes, snapshot pricing, who can read a snapshot, paying with items changed during checkout, an admin who cannot pay, expiry, cancel permissions, checking out again with a fresh snapshot, retired products and reorder. The database tests empty the app's tables, so run them only against the local stack, which `DATABASE_URL` points to by default.
+Unit tests cover changes, countdowns, the waiting page and errors.
+The workflow in [ci.yml](.github/workflows/ci.yml) runs `npm run test:db` in a separate stack for team access,
+concurrent edits, locks, checkout, attribution, expiry and reordering.
+**The database suite empties the app tables.** Only run it against a disposable test database
+with `DATABASE_URL` set explicitly. The suite refuses the default port when `.env.local` exists.
 
 ## Project structure
 
@@ -190,7 +212,7 @@ supabase/
   migrations/     Tables, row level security, functions, Realtime publication
   seed.sql        Product catalog
 scripts/
-  setup-local.mjs Writes .env.local and the Clerk JWT template
+  setup-local.mjs Creates local shoppers and writes .env.local
 tests/
   unit/           Pure logic
   db/             Database functions and policies
