@@ -11,13 +11,12 @@ interface CartDiffPanelProps {
   onDismiss: () => void;
 }
 
-// The snapshot is gone either way. The regular Check out button takes a new one.
 function endedNote(diff: CartDiffResponse) {
   const time = diff.ended_at
     ? new Date(diff.ended_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
     : null;
   const what = diff.outcome === "expired" ? "expired" : "was cancelled";
-  return `The checkout ${what}${time ? ` at ${time}` : ""} and its snapshot is gone. Check out again to freeze the cart as it is now.`;
+  return `Checkout ${what}${time ? ` at ${time}` : ""}. Everyone’s edits are still here. Check out again to review the current cart.`;
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -67,15 +66,15 @@ export function CartDiffPanel({ diff, onDismiss }: CartDiffPanelProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <GitCompareArrows className="h-5 w-5 text-muted-foreground" />
-              <CardTitle>Changes during checkout</CardTitle>
+              <CardTitle>Changes since checkout began</CardTitle>
             </div>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onDismiss} aria-label="Dismiss changes">
+            <Button variant="ghost" size="icon" className="size-11 shrink-0 md:size-8" onClick={onDismiss} aria-label="Dismiss changes">
               <X className="h-4 w-4" />
             </Button>
           </div>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">No net changes were made to the cart during checkout.</p>
+          <p className="text-sm text-muted-foreground">The cart matches the order you reviewed.</p>
           <p className="mt-1 text-sm text-muted-foreground">{endedNote(diff)}</p>
         </CardContent>
       </Card>
@@ -87,7 +86,7 @@ export function CartDiffPanel({ diff, onDismiss }: CartDiffPanelProps) {
   if (diff.summary.removed > 0) parts.push(`${diff.summary.removed} removed`);
   if (diff.summary.increased > 0 || diff.summary.decreased > 0) {
     const qtyCount = diff.summary.increased + diff.summary.decreased;
-    parts.push(`${qtyCount} qty ${qtyCount !== 1 ? "changes" : "change"}`);
+    parts.push(`${qtyCount} quantity ${qtyCount !== 1 ? "changes" : "change"}`);
   }
   if (diff.summary.price_changed > 0) {
     parts.push(`${diff.summary.price_changed} price ${diff.summary.price_changed !== 1 ? "changes" : "change"}`);
@@ -99,39 +98,44 @@ export function CartDiffPanel({ diff, onDismiss }: CartDiffPanelProps) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <GitCompareArrows className="h-5 w-5 text-muted-foreground" />
-            <CardTitle>Changes during checkout</CardTitle>
+            <CardTitle>Changes since checkout began</CardTitle>
           </div>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onDismiss} aria-label="Dismiss changes">
+          <Button variant="ghost" size="icon" className="size-11 shrink-0 md:size-8" onClick={onDismiss} aria-label="Dismiss changes">
             <X className="h-4 w-4" />
           </Button>
         </div>
-        <p className="text-sm text-muted-foreground">{parts.join(", ")} since the checkout snapshot was taken.</p>
+        <p className="text-sm text-muted-foreground">{parts.join(", ")} compared with your original order.</p>
         <p className="text-sm text-muted-foreground">{endedNote(diff)}</p>
       </CardHeader>
       <CardContent>
         <div>
           {changedItems.map((item) => {
             const snapshotTotal = item.snapshot_quantity * item.snapshot_price;
-            const currentTotal = item.current_quantity * (item.current_price || item.product_price);
+            const currentTotal = item.current_quantity * item.current_price;
 
             return (
               <div
                 key={item.product_id}
-                className="flex items-center gap-4 py-3 border-b last:border-b-0"
+                className="grid grid-cols-[1fr_auto] items-center gap-2 sm:grid-cols-[1fr_auto_9rem] sm:gap-4 py-3 border-b last:border-b-0"
               >
-                <div className="flex-1 min-w-0">
+                <div className="min-w-0">
                   <p className={`font-medium text-sm truncate ${item.status === "removed" ? "line-through text-muted-foreground" : ""}`}>
                     {item.product_name}
                   </p>
                   <p className={`text-xs text-muted-foreground ${item.status === "removed" ? "line-through" : ""}`}>
-                    {formatPrice(item.status === "removed" ? item.snapshot_price : item.current_price || item.product_price)} each
+                    {formatPrice(item.status === "removed" ? item.snapshot_price : item.current_price)} each
                   </p>
+                  {!!item.editors?.length && (
+                    <p className="mt-1 break-words text-xs text-muted-foreground">
+                      Edited during checkout by {item.editors.join(", ")}
+                    </p>
+                  )}
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 max-sm:col-span-2 max-sm:row-start-2">
                   {item.price_changed && <StatusBadge status="price_changed" />}
                   {item.status !== "unchanged" && <StatusBadge status={item.status} />}
                 </div>
-                <div className="text-sm tabular-nums text-right w-36 shrink-0 space-y-0.5">
+                <div className="text-sm tabular-nums text-right max-sm:col-start-2 max-sm:row-start-1 space-y-0.5">
                   {item.status === "added" && (
                     <span className="block">qty {item.current_quantity}</span>
                   )}

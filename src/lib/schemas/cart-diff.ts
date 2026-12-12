@@ -1,5 +1,6 @@
 export interface CartDiffItem {
   product_id: string;
+  editors?: string[];
   product_name: string;
   product_price: number;
   snapshot_price: number;
@@ -12,7 +13,7 @@ export interface CartDiffItem {
 
 export interface CartDiffResponse {
   order_id: string;
-  /** How the checkout ended. Its snapshot is gone either way. */
+  /** How the checkout ended. */
   outcome?: "cancelled" | "expired";
   /** When the checkout ended (ISO time). */
   ended_at?: string;

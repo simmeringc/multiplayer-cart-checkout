@@ -39,6 +39,34 @@ beforeEach(async () => {
   expect(await rpc(db, SAM, "join_team", [await inviteCode(teamId)])).toMatchObject({ ok: true });
 });
 
+describe("checkout editors", () => {
+  it("ignores edits after the deadline even before expiry is processed", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    const order = await rpc(db, ALEX, "start_checkout");
+    await db.query("update public.orders set expires_at = now() - interval '1 second' where id = $1", [order.order_id]);
+    expect(await rpc(db, SAM, "add_to_cart", [chips, 1])).toMatchObject({ ok: true });
+    expect(await asUser(db, ALEX, "select count(*)::int from public.checkout_editors")).toBe(0);
+  });
+
+  it("records distinct editors including removals only during the hold", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 1]);
+    const order = await rpc(db, ALEX, "start_checkout");
+    const edits = "select count(*)::int from public.checkout_editors where order_id = $1";
+    expect(await asUser(db, ALEX, edits, [order.order_id])).toBe(0);
+    await rpc(db, SAM, "add_to_cart", [chips, 1]);
+    await rpc(db, SAM, "add_to_cart", [chips, 1]);
+    const { rows } = await db.query("select id from public.cart_items where product_id = $1", [cola]);
+    await rpc(db, ALEX, "adjust_cart_item", [rows[0].id, -1]);
+    expect(await asUser(db, OUTSIDER, edits, [order.order_id])).toBe(0);
+    await rpc(db, ALEX, "cancel_checkout", [order.order_id]);
+    await rpc(db, ALEX, "add_to_cart", [chips, 1]);
+    expect(await asUser(db, SAM, edits, [order.order_id])).toBe(2);
+    const next = await rpc(db, SAM, "start_checkout");
+    await rpc(db, SAM, "confirm_checkout", [next.order_id]);
+    expect(await asUser(db, SAM, edits, [next.order_id])).toBe(0);
+  });
+});
+
 describe("teams", () => {
   it("gives every new user a personal team they administer, once", async () => {
     const first = await provision(db, "user_new", "Nia");

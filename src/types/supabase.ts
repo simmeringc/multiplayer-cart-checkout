@@ -34,6 +34,16 @@ export type Database = {
   };
   public: {
     Tables: {
+      checkout_editors: {
+        Row: { order_id: string; product_id: string; user_id: string; editor_name: string };
+        Insert: { order_id: string; product_id: string; user_id: string; editor_name: string };
+        Update: { order_id?: string; product_id?: string; user_id?: string; editor_name?: string };
+        Relationships: [
+          { foreignKeyName: "checkout_editors_order_id_fkey"; columns: ["order_id"]; isOneToOne: false; referencedRelation: "orders"; referencedColumns: ["id"] },
+          { foreignKeyName: "checkout_editors_product_id_fkey"; columns: ["product_id"]; isOneToOne: false; referencedRelation: "products"; referencedColumns: ["id"] },
+          { foreignKeyName: "checkout_editors_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] },
+        ];
+      };
       cart_items: {
         Row: {
           cart_id: string;

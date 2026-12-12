@@ -74,8 +74,19 @@ export async function GET(req: NextRequest) {
         : []
     );
 
+    const { data: edits, error: editsError } = await supabase
+      .from("checkout_editors")
+      .select("product_id, editor_name")
+      .eq("order_id", order.id)
+      .order("editor_name");
+    if (editsError) throw new Error(editsError.message);
+
+    const diff = computeCartDiff(order.id, order.order_items, current);
+    for (const item of diff.items) {
+      item.editors = edits.filter(edit => edit.product_id === item.product_id).map(edit => edit.editor_name);
+    }
     return NextResponse.json({
-      ...computeCartDiff(order.id, order.order_items, current),
+      ...diff,
       outcome: order.status === "expired" ? "expired" : "cancelled",
       ended_at: endedAt,
     });
