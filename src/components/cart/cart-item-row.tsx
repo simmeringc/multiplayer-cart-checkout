@@ -57,7 +57,7 @@ export function CartItemRow({ id, productName, productPrice, productImageUrl, qu
           aria-label={`Decrease quantity of ${productName}`}
           variant="outline"
           size="icon"
-          className="h-8 w-8"
+          className="size-11 md:size-8"
           onClick={handleDecrement}
           disabled={locked}
         >
@@ -68,7 +68,7 @@ export function CartItemRow({ id, productName, productPrice, productImageUrl, qu
           aria-label={`Increase quantity of ${productName}`}
           variant="outline"
           size="icon"
-          className="h-8 w-8"
+          className="size-11 md:size-8"
           onClick={handleIncrement}
           disabled={locked || quantity >= 999}
         >
@@ -77,14 +77,14 @@ export function CartItemRow({ id, productName, productPrice, productImageUrl, qu
       </div>
 
       <div className="ml-auto flex items-center gap-3">
-        <p className="w-20 text-right font-medium tabular-nums">
+        <p className="min-w-14 md:w-20 text-right font-medium tabular-nums">
           {formatPrice(productPrice * quantity)}
         </p>
         <Button
           aria-label={`Remove ${productName} from the cart`}
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+          className="size-11 md:size-8 text-muted-foreground hover:text-destructive"
           onClick={handleRemove}
           disabled={locked}
         >

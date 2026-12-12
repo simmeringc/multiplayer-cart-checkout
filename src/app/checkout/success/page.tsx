@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { RemainingCart } from "@/components/checkout/remaining-cart";
 import Link from "next/link";
 import { CheckCircle } from "lucide-react";
 import { createSupabaseServer } from "@/lib/supabase/server";
@@ -43,13 +44,13 @@ export default async function CheckoutSuccessPage({
   const itemCount = order.order_items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <div className="max-w-lg mx-auto p-8 text-center">
+    <div className="max-w-lg mx-auto p-4 sm:p-8 text-center">
       <Card>
         <CardHeader className="flex flex-col items-center gap-4 pb-2">
           <CheckCircle className="h-12 w-12 text-green-500" />
           <h1 className="text-2xl font-bold">Order confirmed</h1>
           <p className="text-muted-foreground">
-            Paid. Only the items in this order were removed from the team cart.
+            Simulated payment complete. We subtracted the quantities you bought from the team cart.
           </p>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -73,8 +74,9 @@ export default async function CheckoutSuccessPage({
             </span>
           </div>
           <Separator />
+          <RemainingCart orgId={team.orgId} />
         </CardContent>
-        <CardFooter className="flex gap-3 justify-center">
+        <CardFooter className="flex flex-wrap gap-3 justify-center">
           <Button asChild>
             <Link href="/products">Continue shopping</Link>
           </Button>

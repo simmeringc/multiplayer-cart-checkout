@@ -72,7 +72,7 @@ export function ProductCard({ id, name, description, price, imageUrl }: ProductC
             aria-label={`Decrease quantity of ${name}`}
             variant="outline"
             size="icon"
-            className="h-8 w-8"
+            className="size-11 md:size-8"
             onClick={() => setQuantity((q) => Math.max(1, q - 1))}
             disabled={quantity <= 1 || addToCart.isPending || isCartLocked}
           >
@@ -83,7 +83,7 @@ export function ProductCard({ id, name, description, price, imageUrl }: ProductC
             aria-label={`Increase quantity of ${name}`}
             variant="outline"
             size="icon"
-            className="h-8 w-8"
+            className="size-11 md:size-8"
             onClick={() => setQuantity((q) => Math.min(99, q + 1))}
             disabled={quantity >= 99 || addToCart.isPending || isCartLocked}
           >

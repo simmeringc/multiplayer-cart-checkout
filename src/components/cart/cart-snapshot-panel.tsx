@@ -22,7 +22,7 @@ export function CartSnapshotPanel({ items, totalAmount }: CartSnapshotPanelProps
           <div className="flex items-center gap-2">
             <Camera className="h-5 w-5 text-muted-foreground" />
             <CardTitle>
-              <h2>Checkout snapshot</h2>
+              <h2>Items in checkout</h2>
             </CardTitle>
           </div>
           <span className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
@@ -57,7 +57,7 @@ export function CartSnapshotPanel({ items, totalAmount }: CartSnapshotPanelProps
       <CardFooter className="flex-col gap-2">
         <Separator />
         <div className="flex justify-between w-full pt-1">
-          <span className="font-semibold">Snapshot total</span>
+          <span className="font-semibold">Order total</span>
           <span className="font-semibold tabular-nums">{formatPrice(totalAmount)}</span>
         </div>
       </CardFooter>

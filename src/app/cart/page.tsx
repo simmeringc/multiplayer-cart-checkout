@@ -13,7 +13,7 @@ export default async function CartPage({
   const { cancelled_order: cancelledOrderId } = await searchParams;
 
   return (
-    <div className="mx-auto max-w-6xl p-4 sm:p-8">
+    <div className="mx-auto max-w-6xl p-4 sm:p-8 max-md:pb-[calc(6rem+env(safe-area-inset-bottom))]">
       <h1 className="mb-6 text-2xl font-bold">Team cart</h1>
       <CartContent orgId={team.orgId} cancelledOrderId={cancelledOrderId} />
     </div>

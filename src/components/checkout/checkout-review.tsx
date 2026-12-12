@@ -84,9 +84,9 @@ export function CheckoutReview({ order, orgId }: CheckoutReviewProps) {
         return;
       }
       if (ended.status === "expired") {
-        toast.error("Checkout expired. The cart is open to the team again.");
+        toast.error("Checkout expired. Your team’s edits are still in the cart.");
       } else {
-        toast.info("This checkout was cancelled. The cart is open to the team again.");
+        toast.info("This checkout was cancelled. Your team’s edits are still in the cart.");
       }
     } catch {
       // Fall through to the cart, which shows whatever it can.
@@ -148,7 +148,7 @@ export function CheckoutReview({ order, orgId }: CheckoutReviewProps) {
         <div>
           <h1 className="text-2xl font-bold">Review your order</h1>
           <p className="text-sm text-muted-foreground">
-            This is a snapshot of the cart. Teammates can keep shopping; you pay for exactly these items.
+            You’re buying only the items below. Your team can keep shopping. Payment is simulated.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -162,7 +162,22 @@ export function CheckoutReview({ order, orgId }: CheckoutReviewProps) {
           <CardTitle>Items</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
+          <ul className="space-y-4 sm:hidden">
+            {sortedItems.map(item => (
+              <li key={item.id} className="flex items-center gap-3 text-sm">
+                <ProductThumb src={item.products?.image_url ?? null} alt="" size={40} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{item.product_name}</p>
+                  <p className="text-muted-foreground">{item.quantity} × {formatPrice(item.product_price)}</p>
+                </div>
+                <span className="tabular-nums">{formatPrice(item.quantity * item.product_price)}</span>
+              </li>
+            ))}
+            <li className="flex justify-between border-t pt-3 font-semibold">
+              <span>Total</span>{formatPrice(order.total_amount)}
+            </li>
+          </ul>
+          <Table className="max-sm:hidden">
             <TableHeader>
               <TableRow>
                 <TableHead>Product</TableHead>
@@ -205,7 +220,7 @@ export function CheckoutReview({ order, orgId }: CheckoutReviewProps) {
         </CardContent>
       </Card>
 
-      <div className="flex gap-3 justify-end">
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end max-sm:[&_button]:h-11">
         <Button
           variant="outline"
           onClick={handleCancel}

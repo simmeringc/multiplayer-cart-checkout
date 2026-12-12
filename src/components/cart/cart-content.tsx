@@ -94,20 +94,28 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
 
   // Determine visual state
   const showSnapshot = !!pendingOrderId && !!pendingOrderDetail;
-  const showDiffPanel = !!diff;
+  const showDiffPanel = !!diff && !pending;
 
-  // Empty cart state (only if not in snapshot mode)
-  if (items.length === 0 && !showSnapshot) {
+  const lockControl = (
+    <CartLockToggle
+      orgId={orgId}
+      isLocked={isLocked}
+      lockedByMe={cart.locked_by_me}
+      lockedByName={lockedByName}
+      lockedAt={cart.locked_at}
+      isAdmin={team?.me.role === "admin"}
+    />
+  );
+
+  if (items.length === 0 && !pending) {
     return (
       <div className="space-y-6">
         {showDiffPanel && <CartDiffPanel diff={diff} onDismiss={handleDismissDiff} />}
+        {isLocked && lockControl}
         <div className="text-center py-12">
           <ShoppingCart className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
           <p className="text-muted-foreground mb-4">The team cart is empty.</p>
-          <Link
-            href="/products"
-            className="text-primary underline hover:no-underline"
-          >
+          <Link href="/products" className="text-primary underline hover:no-underline">
             Browse products
           </Link>
         </div>
@@ -119,14 +127,7 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
   const cartItemsList = (
     <div>
       <div className="mb-4">
-        <CartLockToggle
-          orgId={orgId}
-          isLocked={isLocked}
-          lockedByMe={cart.locked_by_me}
-          lockedByName={lockedByName}
-          lockedAt={cart.locked_at}
-          isAdmin={team?.me.role === "admin"}
-        />
+        {lockControl}
       </div>
       <div>
         {items.map((item) => (
