@@ -5,7 +5,7 @@ import type { Database } from "@/types/supabase";
 let client: ReturnType<typeof createClient<Database>> | undefined;
 
 /**
- * Service role client. Only used to provision users from Clerk. Created on
+ * Service role client. Used to look up and provision team members. Created on
  * first use so `next build` does not need the Supabase environment variables.
  */
 export function getSupabaseAdmin() {

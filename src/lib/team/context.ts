@@ -1,4 +1,6 @@
 import "server-only";
+import { localDemo } from "@/lib/supabase/demo";
+import { createSupabaseServer } from "@/lib/supabase/server";
 import { cache } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
@@ -34,6 +36,10 @@ async function lookup(clerkId: string): Promise<TeamContext | null> {
  * Clerk webhook when it is configured), each with a personal team.
  */
 export const getTeamContext = cache(async (): Promise<TeamContext | null> => {
+  if (localDemo) {
+    const { data: { user } } = await createSupabaseServer().auth.getUser();
+    return user ? lookup(user.id) : null;
+  }
   const { userId: clerkId } = await auth();
   if (!clerkId) return null;
 

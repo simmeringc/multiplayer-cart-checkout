@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { Client } from "pg";
 
 // Talks to the local Supabase database (`npx supabase start`) and calls the
@@ -10,6 +11,11 @@ export const DATABASE_URL =
 export type RpcResult = Record<string, unknown> & { ok?: boolean; error?: string };
 
 export async function connect(): Promise<Client> {
+  const target = new URL(DATABASE_URL);
+  if (!["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) ||
+      (target.port === "54322" && existsSync(".env.local"))) {
+    throw new Error("Database tests clear their tables. Use a separate local test stack and set DATABASE_URL.");
+  }
   const client = new Client({ connectionString: DATABASE_URL });
   await client.connect();
   return client;

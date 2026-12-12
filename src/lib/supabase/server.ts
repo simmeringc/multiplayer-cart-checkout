@@ -1,4 +1,7 @@
 import "server-only";
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+import { localDemo } from "./demo";
 import { auth } from "@clerk/nextjs/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/supabase";
@@ -35,10 +38,23 @@ async function getSupabaseToken(): Promise<string | null> {
 }
 
 /**
- * A Supabase client that acts as the signed-in Clerk user. Row level
- * security and the database functions see the user's Clerk id as `sub`.
+ * A Supabase client that acts as the signed-in shopper. Row level
+ * security and the database functions see the user's auth id as `sub`.
  */
 export function createSupabaseServer() {
+  if (localDemo) {
+    return createServerClient<Database>(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+      {
+        cookies: {
+          getAll: async () => (await cookies()).getAll(),
+          // The proxy refreshes cookies before rendering server components.
+          setAll: () => {},
+        },
+      }
+    );
+  }
   return createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,

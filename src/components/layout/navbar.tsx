@@ -1,5 +1,6 @@
 "use client";
 
+import { localDemo } from "@/lib/supabase/demo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
@@ -81,7 +82,12 @@ export function Navbar() {
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {team && <OnlineTeammates team={team} />}
-          <UserButton />
+          {localDemo ? (
+            <Link href="/sign-in" className="rounded-md border px-2 py-2 text-sm font-medium hover:bg-muted"
+              title="Switch local shopper">
+              {team?.members.find(m => m.id === team.me.id)?.name.split(" ")[0] ?? "Demo"}
+            </Link>
+          ) : <UserButton />}
         </div>
       </div>
     </nav>

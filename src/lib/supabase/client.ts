@@ -1,5 +1,7 @@
 "use client";
 
+import { localDemo } from "./demo";
+import { createBrowserClient } from "@supabase/ssr";
 import { useMemo } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { createClient } from "@supabase/supabase-js";
@@ -11,7 +13,7 @@ import { supabaseTokenOptions } from "./token";
  * so Realtime only delivers changes that row level security lets them read.
  * One client (and one Realtime socket) per Clerk session.
  */
-export function useSupabaseBrowser() {
+function useClerkBrowser() {
   const { sessionId, getToken } = useAuth();
 
   return useMemo(() => {
@@ -33,3 +35,16 @@ export function useSupabaseBrowser() {
     );
   }, [sessionId, getToken]);
 }
+
+function useLocalBrowser() {
+  return useMemo(
+    () =>
+      createBrowserClient<Database>(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+      ),
+    []
+  );
+}
+
+export const useSupabaseBrowser = localDemo ? useLocalBrowser : useClerkBrowser;
