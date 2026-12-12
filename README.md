@@ -15,7 +15,9 @@ If Alex pays, one coffee stays in the team cart. If Alex cancels, all three stay
 
 [Try it with two browser windows](#getting-started) on your computer. Payment is simulated.
 
-[![Sam sees the live team cart alongside the items Alex is buying](docs/screenshots/05-cart-during-checkout.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/05-cart-during-checkout.png)
+[![Alex checks out with two coffees. Sam adds a third. Alex pays for two and one stays in the team cart.](docs/screenshots/team-cart.gif)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/team-cart.gif)
+
+[Open team-cart.gif at full size](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/team-cart.gif) · [View stills](#screenshots)
 
 ## Contents
 
@@ -46,8 +48,6 @@ flowchart TD
     F -->|Check out again| G[Review a new copy of the current cart]
 ```
 
-[![The shopper reviews the saved order, total and time left to pay](docs/screenshots/06-checkout-review.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/06-checkout-review.png)
-
 **If the shopper pays**, the cart subtracts the number ordered from each matching product, down to zero.
 Removing a product from the live cart during checkout does not remove it from the order.
 The receipt shows what you paid and what’s in the team cart now. It updates as teammates shop.
@@ -57,8 +57,6 @@ The receipt shows what you paid and what’s in the team cart now. It updates as
 including products added or removed and changes in quantity or price. Edits that cancel each other out
 do not appear. Each changed product lists the shoppers who edited it during the five-minute hold.
 Edits after checkout can change the comparison but do not add names.
-
-[![The shopper returns to the team cart with additions, removals and quantity changes listed above it](docs/screenshots/04-post-cancel-diff.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/04-post-cancel-diff.png)
 
 Dismiss the list to hide it in this browser. **Check out** always starts a new order from the
 current cart. For one hour, reopening the cart brings back the comparison unless you dismissed it.
@@ -70,10 +68,6 @@ A direct link can show it for longer. Starting another checkout ends the compari
 - **See who is paying.** Teammates can review the order and countdown. Only the shopper can pay. The shopper can cancel. An admin must confirm before cancelling someone else’s checkout. Leaving the team ends the shopper’s checkout.
 - **Reserve the cart.** A separate cart lock limits edits and new checkouts to the person who locked it. That person or an admin can unlock it. A checkout already underway can still finish.
 - **Repeat an order.** Order history keeps the original names and prices. **Order again** adds available products to the cart and skips retired ones. If a product already in the cart is retired, checkout names it so you can remove it.
-
-[Compare both shoppers’ checkout screens](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/01-hero-checkout-blocker.png) ·
-[See a live update](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/02-realtime-cart-sync.png) ·
-[See a locked cart](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/03-cart-lock.png)
 
 ## Real-time sync
 
@@ -96,35 +90,14 @@ Presence runs on a private Realtime channel for the team. A policy on `realtime.
 
 ## Screenshots
 
-Select an image for full resolution. The original walkthrough in [multiplayer-walkthrough.mp4](docs/screenshots/multiplayer-walkthrough.mp4) shows the earlier Clerk interface.
+Open a full-size still to inspect either side of the checkout.
 
-### Invite a teammate
+- **Shopping** — [Catalog](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/12-products.png) · [Live updates](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/02-realtime-cart-sync.png) · [Locked cart](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/03-cart-lock.png) · [Mobile cart](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/13-mobile-cart.png)
+- **Checkout** — [Order review](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/06-checkout-review.png) · [Live cart](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/05-cart-during-checkout.png) · [Both shoppers](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/01-hero-checkout-blocker.png) · [Changes after cancellation](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/04-post-cancel-diff.png)
+- **Orders** — [Receipt](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/07-order-success.png) · [Order history](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/08-orders.png) · [Order again](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/09-order-detail.png)
+- **Team** — [Invite a teammate](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/10-team-invite.png) · [Join a team](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/11-join-team.png)
 
-[![Invite a teammate](docs/screenshots/10-team-invite.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/10-team-invite.png)
-
-### Join the team
-
-[![Join the team](docs/screenshots/11-join-team.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/11-join-team.png)
-
-### Browse products
-
-[![Browse products](docs/screenshots/12-products.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/12-products.png)
-
-### Edit the cart on a phone
-
-[![Edit the cart on a phone](docs/screenshots/13-mobile-cart.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/13-mobile-cart.png)
-
-### Confirm the order
-
-[![Confirm the order](docs/screenshots/07-order-success.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/07-order-success.png)
-
-### Find a past order
-
-[![Find a past order](docs/screenshots/08-orders.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/08-orders.png)
-
-### Order the same items again
-
-[![Order the same items again](docs/screenshots/09-order-detail.png)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/09-order-detail.png)
+The original [multiplayer-walkthrough.mp4](docs/screenshots/multiplayer-walkthrough.mp4) shows the earlier Clerk interface.
 
 ## Architecture
 
