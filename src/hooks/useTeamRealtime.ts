@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useSupabaseBrowser } from "@/lib/supabase/client";
@@ -18,6 +19,17 @@ import type { Team } from "./useTeam";
 export function useTeamRealtime(team: Team | undefined) {
   const supabase = useSupabaseBrowser();
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  // Order history and detail are server pages. Keep the team subscription
+  // stable across navigation, and refresh only the page showing this order.
+  const refreshOrders = useEffectEvent((orderId?: string) => {
+    queryClient.invalidateQueries({ queryKey: ["orders"] });
+    const showingDetail = orderId ? pathname === `/orders/${orderId}` : pathname.startsWith("/orders/");
+    if (pathname === "/orders" || showingDetail) router.refresh();
+  });
+
   const setOnlineUserIds = usePresenceStore((s) => s.setOnlineUserIds);
 
   const orgId = team?.id;
@@ -51,9 +63,9 @@ export function useTeamRealtime(team: Team | undefined) {
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "orders", filter: `org_id=eq.${orgId}` },
-          () => {
+          ({ new: row }) => {
             queryClient.invalidateQueries({ queryKey: ["checkout"] });
-            queryClient.invalidateQueries({ queryKey: ["orders"] });
+            refreshOrders("id" in row ? row.id : undefined);
             queryClient.invalidateQueries({ queryKey: ["cart", "diff"] });
           }
         )
@@ -64,6 +76,7 @@ export function useTeamRealtime(team: Team | undefined) {
           if (payload?.extension === "postgres_changes" && payload.status === "ok") {
             queryClient.invalidateQueries({ queryKey: ["cart"] });
             queryClient.invalidateQueries({ queryKey: ["checkout"] });
+            refreshOrders();
           }
         })
         .on("presence", { event: "sync" }, () => {

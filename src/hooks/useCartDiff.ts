@@ -6,7 +6,7 @@ import type { CartDiffResponse, PaymentDiff } from "@/lib/schemas/cart-diff";
 
 async function fetchDiff(id: string) {
   try {
-    return await apiFetch<CartDiffResponse | PaymentDiff>(`/api/cart/diff?order_id=${encodeURIComponent(id)}`);
+    return await apiFetch<CartDiffResponse | PaymentDiff | null>(`/api/cart/diff?order_id=${encodeURIComponent(id)}`);
   } catch (err) {
     // A missing diff clears the old notice on refetch.
     if (err instanceof ApiError && (err.status === 404 || err.status === 409)) return null;

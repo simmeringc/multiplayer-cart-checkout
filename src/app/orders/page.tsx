@@ -31,7 +31,7 @@ export default async function OrdersPage() {
 
   if (!orders || orders.length === 0) {
     return (
-      <div className="mx-auto max-w-4xl p-8">
+      <div className="mx-auto max-w-4xl p-4 sm:p-8">
         <h1 className="text-2xl font-bold mb-8">Orders</h1>
         <div className="text-center py-12">
           <ClipboardList className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
@@ -48,16 +48,19 @@ export default async function OrdersPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl p-8">
+    <div className="mx-auto max-w-4xl p-4 sm:p-8">
       <h1 className="text-2xl font-bold mb-8">Orders</h1>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Date</TableHead>
+            <TableHead>
+              <span className="sm:hidden">Placed by</span>
+              <span className="hidden sm:inline">Date</span>
+            </TableHead>
             <TableHead>Status</TableHead>
-            <TableHead className="text-right">Items</TableHead>
+            <TableHead className="hidden text-right sm:table-cell">Items</TableHead>
             <TableHead className="text-right">Total</TableHead>
-            <TableHead>Placed by</TableHead>
+            <TableHead className="hidden sm:table-cell">Placed by</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -68,24 +71,32 @@ export default async function OrdersPage() {
 
             return (
               <TableRow key={order.id} className="relative cursor-pointer hover:bg-muted/50">
-                <TableCell>
+                <TableCell className="max-sm:whitespace-normal max-sm:py-3">
                   <Link
                     href={`/orders/${order.id}`}
                     className="absolute inset-0"
-                    aria-label={`View the ${new Date(order.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} order of ${formatPrice(order.total_amount)} placed by ${creatorName}`}
+                    aria-label={`View the ${order.status} ${new Date(order.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} order of ${formatPrice(order.total_amount)} placed by ${creatorName}`}
                   />
-                  {new Date(order.created_at).toLocaleDateString("en-US", {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
+                  <span className="block font-medium [overflow-wrap:anywhere] sm:hidden">{creatorName}</span>
+                  <time dateTime={order.created_at} className="max-sm:text-xs max-sm:text-muted-foreground">
+                    {new Date(order.created_at).toLocaleDateString("en-US", {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </time>
                 </TableCell>
                 <TableCell>
                   <OrderStatusBadge status={order.status} />
                 </TableCell>
-                <TableCell className="text-right">{itemCount}</TableCell>
-                <TableCell className="text-right">{formatPrice(order.total_amount)}</TableCell>
-                <TableCell>{creatorName}</TableCell>
+                <TableCell className="hidden text-right tabular-nums sm:table-cell">{itemCount}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatPrice(order.total_amount)}
+                  <span className="block text-xs text-muted-foreground sm:hidden">
+                    {itemCount} {itemCount === 1 ? "item" : "items"}
+                  </span>
+                </TableCell>
+                <TableCell className="hidden sm:table-cell">{creatorName}</TableCell>
               </TableRow>
             );
           })}

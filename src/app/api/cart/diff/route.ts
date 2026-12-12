@@ -28,11 +28,12 @@ export async function GET(req: NextRequest) {
             .maybeSingle()
         : await query.eq("id", requested as string).maybeSingle();
     if (error) throw new Error(error.message);
-    if (!order) return jsonError("Checkout not found.", 404);
+    // An empty cart notice is a normal result. Preserve errors for invalid direct links.
+    if (!order) return requested === "latest" ? NextResponse.json(null) : jsonError("Checkout not found.", 404);
     if (requested === "latest" && order.created_by !== team.userId) {
       if (order.status !== "paid" || !order.cart_payment || !order.paid_at ||
           Date.now() - Date.parse(order.paid_at) > LATEST_WINDOW_MS) {
-        return jsonError("No recent payment.", 404);
+        return NextResponse.json(null);
       }
       return NextResponse.json({
         ...order.cart_payment,
@@ -60,7 +61,10 @@ export async function GET(req: NextRequest) {
       hasNewerOrder,
       now: Date.now(),
     });
-    if (!check.ok) return jsonError(check.error, check.status, check.code ? { status: check.code } : {});
+    if (!check.ok) {
+      if (requested === "latest" || (hasNewerOrder && check.status === 404)) return NextResponse.json(null);
+      return jsonError(check.error, check.status, check.code ? { status: check.code } : {});
+    }
 
     const { data: cart, error: cartError } = await supabase
       .from("carts")
