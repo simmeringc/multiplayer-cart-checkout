@@ -165,10 +165,22 @@ npm test
 ```
 
 Unit tests cover changes, countdowns, the waiting page and errors.
-The workflow in [ci.yml](.github/workflows/ci.yml) runs `npm run test:db` in a separate stack for team access,
-concurrent edits, locks, checkout, attribution, expiry and reordering.
-**The database suite empties the app tables.** Only run it against a disposable test database
-with `DATABASE_URL` set explicitly. The suite refuses the default port when `.env.local` exists.
+
+### Database tests
+
+With Docker running, use the same two commands as [ci.yml](.github/workflows/ci.yml) to test
+team access, concurrent edits, locks, checkout, attribution, expiry and reordering.
+
+```bash
+npm run test:db:setup
+npm run test:db
+```
+
+**The suite clears the test tables.** Setup starts a separate Supabase project on port 56322
+and marks it as disposable. The suite checks that marker before every reset and ignores
+`DATABASE_URL`. The demo uses port 54322.
+
+Stop the test stack with `npx supabase stop --project-id cart-checkout-disposable`.
 
 ## Project structure
 

@@ -11,6 +11,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests/unit",
+    "test:db:setup": "node tests/db/start.mjs",
     "test:db": "vitest run tests/db"
   },
   "dependencies": {

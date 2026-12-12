@@ -1,28 +1,32 @@
-import { existsSync } from "node:fs";
 import { Client } from "pg";
-
-// Talks to the local Supabase database (`npx supabase start`) and calls the
-// app's functions the way PostgREST does: as the `authenticated` role with
-// the Clerk user id in the JWT `sub` claim.
-
-export const DATABASE_URL =
-  process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 
 export type RpcResult = Record<string, unknown> & { ok?: boolean; error?: string };
 
 export async function connect(): Promise<Client> {
-  const target = new URL(DATABASE_URL);
-  if (!["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) ||
-      (target.port === "54322" && existsSync(".env.local"))) {
-    throw new Error("Database tests clear their tables. Use a separate local test stack and set DATABASE_URL.");
-  }
-  const client = new Client({ connectionString: DATABASE_URL });
+  // Never inherit DATABASE_URL or default to the demo stack.
+  const client = new Client({
+    host: "127.0.0.1", port: 56322, database: "postgres", user: "postgres", password: "postgres",
+  });
   await client.connect();
-  return client;
+  try {
+    await requireDisposableStack(client);
+    return client;
+  } catch (error) {
+    await client.end();
+    throw error;
+  }
+}
+
+async function requireDisposableStack(db: Client) {
+  const { rows } = await db.query("select to_regnamespace('cart_checkout_disposable_test') is not null as disposable");
+  if (rows[0]?.disposable !== true) {
+    throw new Error("Refusing to clear an unmarked database. Run npm run test:db:setup.");
+  }
 }
 
 /** Removes everything except the product catalog. */
 export async function resetData(db: Client) {
+  await requireDisposableStack(db);
   await db.query(
     "truncate public.order_items, public.orders, public.cart_items, public.carts, public.organization_members, public.organizations, public.users cascade"
   );

@@ -25,6 +25,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (!db) return;
   await resetData(db);
   await db.end();
 });
