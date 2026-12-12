@@ -14,6 +14,7 @@ import { CartItemRow } from "./cart-item-row";
 import { CartSummary } from "./cart-summary";
 import { CartLockToggle } from "./cart-lock-toggle";
 import { CartSnapshotPanel } from "./cart-snapshot-panel";
+import { PaymentPanel } from "./payment-panel";
 import { CartDiffPanel } from "./cart-diff-panel";
 
 const DISMISSED_KEY = "cart-diff-dismissed";
@@ -45,10 +46,6 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
   const pendingOrderId = pending ? pending.id : null;
   const { data: pendingOrderDetail } = useOrder(pendingOrderId);
 
-  // After a checkout ends without payment, show what teammates changed since
-  // its snapshot: the order in the link, else the shopper's latest one. The
-  // server stops returning it once a newer checkout starts, and the hook then
-  // clears it.
   const [dismissed, setDismissed] = useState<string[]>(() =>
     typeof window === "undefined" ? [] : readDismissed()
   );
@@ -94,7 +91,13 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
 
   // Determine visual state
   const showSnapshot = !!pendingOrderId && !!pendingOrderDetail;
-  const showDiffPanel = !!diff && !pending;
+  const notice = !pending && diff && (
+    <div role="status">
+      {diff.outcome === "paid"
+        ? <PaymentPanel diff={diff} onDismiss={handleDismissDiff} />
+        : <CartDiffPanel diff={diff} onDismiss={handleDismissDiff} />}
+    </div>
+  );
 
   const lockControl = (
     <CartLockToggle
@@ -110,7 +113,7 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
   if (items.length === 0 && !pending) {
     return (
       <div className="space-y-6">
-        {showDiffPanel && <CartDiffPanel diff={diff} onDismiss={handleDismissDiff} />}
+        {notice}
         {isLocked && lockControl}
         <div className="text-center py-12">
           <ShoppingCart className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
@@ -150,7 +153,6 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
   if (showSnapshot) {
     return (
       <div className="space-y-6">
-        {showDiffPanel && <CartDiffPanel diff={diff} onDismiss={handleDismissDiff} />}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
           <div className="space-y-6">
             {cartItemsList}
@@ -167,10 +169,9 @@ export function CartContent({ orgId, cancelledOrderId }: CartContentProps) {
     );
   }
 
-  // POST-CANCEL or NORMAL: standard layout, with the diff panel on top after a cancel
   return (
     <div className="space-y-6">
-      {showDiffPanel && <CartDiffPanel diff={diff} onDismiss={handleDismissDiff} />}
+      {notice}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2">
           {cartItemsList}

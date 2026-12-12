@@ -1,3 +1,5 @@
+import type { CartPayment } from "@/lib/schemas/cart-diff";
+
 export type Json =
   | string
   | number
@@ -184,6 +186,7 @@ export type Database = {
           expires_at: string;
           id: string;
           org_id: string;
+          cart_payment: CartPayment | null;
           paid_at: string | null;
           status: string;
           total_amount: number;
@@ -197,6 +200,7 @@ export type Database = {
           expires_at: string;
           id?: string;
           org_id: string;
+          cart_payment?: CartPayment | null;
           paid_at?: string | null;
           status?: string;
           total_amount: number;
@@ -209,6 +213,7 @@ export type Database = {
           expires_at?: string;
           id?: string;
           org_id?: string;
+          cart_payment?: CartPayment | null;
           paid_at?: string | null;
           status?: string;
           total_amount?: number;

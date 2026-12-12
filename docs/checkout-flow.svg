@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="888" height="376" viewBox="0 0 888 376" role="img" aria-labelledby="title desc">
+  <title id="title">Checkout in a shared cart</title>
+  <desc id="desc">Check out creates a snapshot. Payment removes matching quantities and shows the change to teammates. Cancelling or timing out keeps every edit in the live cart.</desc>
+  <rect width="888" height="376" rx="16" fill="#345571"/>
+  <g fill="none" stroke="#cde2f1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M220 72h42m-9-9 9 9-9 9m179-9h42m-9-9 9 9-9 9"/>
+    <path d="M676 116v32H234v35m-9-9 9 9 9-9m433-26v35m-9-9 9 9 9-9"/>
+  </g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#162f45" font-size="22" font-weight="bold">
+    <rect x="26" y="28" width="184" height="88" rx="12" fill="#fff"/>
+    <text x="118" y="79" font-size="20">Live team cart</text>
+    <rect x="273" y="40" width="148" height="64" rx="32" fill="#9af1d5"/>
+    <text x="347" y="80" fill="#083d38" font-size="25">Check out</text>
+    <rect x="490" y="28" width="372" height="88" rx="12" fill="#fff"/>
+    <text x="676" y="66">Shopper reviews a snapshot</text>
+    <text x="676" y="94" font-size="19" font-weight="normal">Teammates can still edit the cart</text>
+    <rect x="26" y="196" width="416" height="154" rx="12" fill="#fff"/>
+    <rect x="466" y="196" width="396" height="154" rx="12" fill="#fff"/>
+    <text x="234" y="235" fill="#086452">Confirm and pay</text>
+    <text x="664" y="235" fill="#345571">Cancel or time runs out</text>
+    <g font-size="20" font-weight="normal">
+      <text x="234" y="269">The shopper gets a receipt.</text>
+      <text x="234" y="298">Teammates see how many items</text>
+      <text x="234" y="325">left the cart and how many remain.</text>
+      <text x="664" y="269">The shopper returns to the live cart</text>
+      <text x="664" y="298">and sees what changed.</text>
+      <text x="664" y="325">Everyone’s edits stay in the cart.</text>
+    </g>
+  </g>
+</svg>

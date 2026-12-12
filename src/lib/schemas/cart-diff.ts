@@ -1,3 +1,14 @@
+export type CartPayment = {
+  shopper: string;
+  items: { id: string; name: string; before: number; removed: number }[];
+};
+
+export type PaymentDiff = CartPayment & {
+  outcome: "paid";
+  order_id: string;
+  ended_at: string;
+};
+
 export interface CartDiffItem {
   product_id: string;
   editors?: string[];

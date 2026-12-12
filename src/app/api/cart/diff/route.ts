@@ -2,12 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { callRpc, jsonError, withTeam } from "@/lib/api/respond";
 import { computeCartDiff } from "@/lib/cart-diff";
-import { checkDiffEligible } from "@/lib/diff-eligibility";
+import { checkDiffEligible, LATEST_WINDOW_MS } from "@/lib/diff-eligibility";
 
-// What changed in the cart since a cancelled or expired checkout's snapshot.
-// `order_id=latest` means the caller's own most recent checkout, if it ended
-// without payment in the last hour. A newer checkout makes any list out of
-// date, so it hides one for a link too. A paid or pending checkout has no diff.
+// The latest team checkout can explain a payment to teammates or show
+// the shopper what changed during an unpaid checkout.
 export async function GET(req: NextRequest) {
   return withTeam(async ({ team, supabase }) => {
     const requested = req.nextUrl.searchParams.get("order_id");
@@ -20,18 +18,30 @@ export async function GET(req: NextRequest) {
     await callRpc(supabase, "get_checkout_status");
 
     const select =
-      "id, status, created_by, created_at, updated_at, expires_at, order_items(product_id, product_name, product_price, quantity)";
+      "id, status, created_by, created_at, updated_at, expires_at, paid_at, cart_payment, order_items(product_id, product_name, product_price, quantity)";
     const query = supabase.from("orders").select(select).eq("org_id", team.orgId);
     const { data: order, error } =
       requested === "latest"
         ? await query
-            .eq("created_by", team.userId)
             .order("created_at", { ascending: false })
             .limit(1)
             .maybeSingle()
         : await query.eq("id", requested as string).maybeSingle();
     if (error) throw new Error(error.message);
     if (!order) return jsonError("Checkout not found.", 404);
+    if (requested === "latest" && order.created_by !== team.userId) {
+      if (order.status !== "paid" || !order.cart_payment || !order.paid_at ||
+          Date.now() - Date.parse(order.paid_at) > LATEST_WINDOW_MS) {
+        return jsonError("No recent payment.", 404);
+      }
+      return NextResponse.json({
+        ...order.cart_payment,
+        order_id: order.id,
+        outcome: "paid",
+        ended_at: order.paid_at,
+      });
+    }
+
     // Once the team has started a newer checkout this list is out of date,
     // whether it was asked for by link or as "latest".
     const { count, error: newerError } = await supabase

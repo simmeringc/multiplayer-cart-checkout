@@ -353,6 +353,27 @@ describe("checkout", () => {
     }
   });
 
+  it("shows teammates only the quantities payment removed, even after later edits", async () => {
+    await rpc(db, ALEX, "add_to_cart", [cola, 2]);
+    await rpc(db, ALEX, "add_to_cart", [chips, 3]);
+    const started = await rpc(db, ALEX, "start_checkout");
+    const read = (user: string) => asUser(db, user,
+      "select cart_payment from public.orders where id = $1", [started.order_id]);
+    expect(await read(SAM)).toBeNull();
+    await rpc(db, SAM, "add_to_cart", [cola, 1]);
+    await rpc(db, ALEX, "confirm_checkout", [started.order_id]);
+    expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 1 });
+    await rpc(db, SAM, "add_to_cart", [chips, 5]);
+    expect(await read(SAM)).toEqual({
+      shopper: "Alex Demo",
+      items: [
+        { id: cola, name: "Classic Cola", before: 3, removed: 2 },
+        { id: chips, name: "Potato Chips", before: 3, removed: 3 },
+      ],
+    });
+    expect(await read(OUTSIDER)).toBeUndefined();
+  });
+
   it("removes only the snapshotted quantities when paid", async () => {
     await rpc(db, ALEX, "add_to_cart", [cola, 2]);
     const started = await rpc(db, ALEX, "start_checkout");
@@ -375,6 +396,8 @@ describe("checkout", () => {
     await rpc(db, SAM, "set_cart_item_quantity", [byName["Potato Chips"], 0]);
     expect(await rpc(db, ALEX, "confirm_checkout", [started.order_id])).toMatchObject({ ok: true });
     expect(await cartContents(db, teamId)).toEqual({});
+    expect(await asUser(db, SAM, "select cart_payment->'items' from public.orders where id = $1",
+      [started.order_id])).toEqual([{ id: cola, name: "Classic Cola", before: 1, removed: 1 }]);
   });
 
   it("lets teammates read the frozen snapshot, and nobody outside the team", async () => {

@@ -15,7 +15,7 @@ If Alex pays, one coffee stays in the team cart. If Alex cancels, all three stay
 
 [Try it with two browser windows](#getting-started) on your computer. Payment is simulated.
 
-[![Alex checks out with two coffees. Sam adds a third. Alex pays for two and one stays in the team cart.](docs/screenshots/team-cart.gif)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/team-cart.gif)
+[![Alex checks out with two coffees. Sam adds a third. Alex pays for two. Sam sees three before payment, two removed and one left.](docs/screenshots/team-cart.gif)](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/team-cart.gif)
 
 [Open team-cart.gif at full size](https://raw.githubusercontent.com/simmeringc/multiplayer-cart-checkout/main/docs/screenshots/team-cart.gif) · [View stills](#screenshots)
 
@@ -34,33 +34,24 @@ If Alex pays, one coffee stays in the team cart. If Alex cancels, all three stay
 
 ## Checkout flow
 
-**Check out** saves a copy of the items, quantities and prices at that moment. This copy is the
-**checkout snapshot**. The shopper has five minutes to pay for exactly those items.
-Everyone can keep editing the live cart without changing the order.
+Select **Check out** to take a snapshot of the items, quantities and prices in the live cart.
+The shopper has five minutes to review it. Everyone can keep shopping. Starting checkout leaves the cart unchanged.
 
-```mermaid
-flowchart TD
-    A[Team shops in one live cart] -->|Check out| B[Shopper reviews a saved copy]
-    B -->|Confirm and pay| C[Subtract purchased quantities from the live cart]
-    C --> D[Shopper sees the receipt]
-    B -->|Cancel or time runs out| E[Return to the live cart with every edit intact]
-    E --> F[Show what changed since checkout began]
-    F -->|Check out again| G[Review a new copy of the current cart]
-```
+![Check out creates a snapshot. Pay to see the receipt and show teammates what left the cart, or return to the live cart with all edits intact.](docs/checkout-flow.svg)
 
-**If the shopper pays**, the cart subtracts the number ordered from each matching product, down to zero.
-Removing a product from the live cart during checkout does not remove it from the order.
-The receipt shows what you paid and what’s in the team cart now. It updates as teammates shop.
+**After payment**, the shopper gets a receipt. Teammates see who paid and how the cart changed.
+For example, Sam sees **3 coffees before · 2 removed · 1 left**. Those numbers stay fixed as the team keeps shopping.
 
-**If checkout ends without payment**, nothing is removed or rolled back. The shopper sees
-**Changes since checkout began** above the live cart. It compares the saved order with the cart now,
-including products added or removed and changes in quantity or price. Edits that cancel each other out
-do not appear. Each changed product lists the shoppers who edited it during the five-minute hold.
-Edits after checkout can change the comparison but do not add names.
+The order always uses the snapshot. If Sam reduced the cart to one coffee before Alex paid for two,
+payment removes just that one. Products already gone from the cart stay out of the list.
 
-Dismiss the list to hide it in this browser. **Check out** always starts a new order from the
-current cart. For one hour, reopening the cart brings back the comparison unless you dismissed it.
-A direct link can show it for longer. Starting another checkout ends the comparison for everyone.
+**After cancellation or timeout**, the shopper returns to the live cart with every edit intact.
+**Changes since checkout began** compares the snapshot with the cart now. It shows additions,
+removals, quantity and price changes, and who edited each product during checkout.
+Edits that cancel each other out disappear. Select **Check out** again for a fresh snapshot.
+
+Both notices can be dismissed in this browser. Reopening the cart shows the latest notice for up to
+an hour. A direct link to an unpaid comparison can work longer. Starting another checkout clears the notice.
 
 ## Features
 
@@ -142,7 +133,8 @@ It leaves existing settings alone. Use a fresh clone if your current one has a C
 1. Open [the local demo](http://127.0.0.1:3000) as **Alex**. Open the same address in a private window as **Sam**.
 2. As Alex, add two iced coffees, open **Cart** and select **Check out**.
 3. As Sam, increase the quantity to three. Alex still sees two on the order.
-4. Cancel as Alex to see Sam’s edit, or confirm payment to leave one coffee in the cart.
+4. As Alex, select **Confirm and pay**. Check Sam’s cart for the change from three coffees to one.
+5. Try again and cancel instead. Alex sees what changed, and all the coffees stay in the cart.
 
 Alex is the team admin. To try the admin confirmation, start checkout as Sam and select
 **View checkout** in Alex’s cart. Select the shopper’s name in the navigation bar to switch accounts.
