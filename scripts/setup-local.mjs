@@ -20,7 +20,6 @@ const settings = {
   NEXT_PUBLIC_LOCAL_DEMO: "true",
   NEXT_PUBLIC_SUPABASE_URL: url,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: stack.PUBLISHABLE_KEY,
-  SUPABASE_SECRET_KEY: stack.SECRET_KEY,
 };
 if (!existsSync(file)) {
   const values = {
@@ -56,7 +55,7 @@ async function shopper(name) {
   }
   if (result.error) throw result.error;
   const { data, error } = await admin.rpc("provision_user", {
-    p_clerk_id: result.data.user.id,
+    p_auth_id: result.data.user.id,
     p_email: email,
     p_first_name: name,
     p_last_name: "Demo",

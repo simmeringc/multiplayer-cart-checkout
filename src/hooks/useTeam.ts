@@ -1,7 +1,5 @@
 "use client";
 
-import { localDemo } from "@/lib/supabase/demo";
-import { useAuth } from "@clerk/nextjs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api/client";
 
@@ -20,14 +18,10 @@ export interface Team {
 }
 
 // Local sign-in always does a full navigation, resetting the query cache.
-const useViewer = localDemo ? () => ({ userId: "local" }) : useAuth;
-
 export function useTeam() {
-  const { userId } = useViewer();
   return useQuery({
-    queryKey: ["team", userId],
+    queryKey: ["team"],
     queryFn: () => apiFetch<Team>("/api/team"),
-    enabled: !!userId,
   });
 }
 

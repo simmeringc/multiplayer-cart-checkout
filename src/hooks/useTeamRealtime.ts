@@ -46,7 +46,7 @@ export function useTeamRealtime(team: Team | undefined) {
   }, [team, meName]);
 
   useEffect(() => {
-    if (!supabase || !orgId || !meId) return;
+    if (!orgId || !meId) return;
     let channel: RealtimeChannel | null = null;
     let cancelled = false;
 

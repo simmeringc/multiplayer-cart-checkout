@@ -69,6 +69,16 @@ describe("checkout editors", () => {
 });
 
 describe("teams", () => {
+  it("resolves only the current shopper's membership from the session", async () => {
+    const query = "select to_jsonb(t) from public.current_team() t";
+    const alex = await asUser(db, ALEX, query);
+    const sam = await asUser(db, SAM, query);
+    expect(alex).toMatchObject({ organization_id: teamId, role: "admin" });
+    expect(sam).toMatchObject({ organization_id: teamId, role: "member" });
+    expect(await asUser(db, "user_unknown", query)).toBeUndefined();
+    await expect(asUser(db, null, query)).rejects.toThrow(/permission denied/);
+  });
+
   it("gives every new user a personal team they administer, once", async () => {
     const first = await provision(db, "user_new", "Nia");
     const again = await provision(db, "user_new", "Nia");
@@ -86,7 +96,7 @@ describe("teams", () => {
        from public.organization_members m
        join public.users u on u.id = m.user_id
        join public.organizations o on o.id = m.organization_id
-       where u.clerk_id = $1`,
+       where u.auth_id = $1`,
       [SAM]
     );
     expect(rows[0]).toMatchObject({ name: "Alex's team", role: "member", team_count: 2 });
@@ -96,7 +106,7 @@ describe("teams", () => {
     const olive = await provision(db, OUTSIDER, "Olive");
     await rpc(db, ALEX, "join_team", [await inviteCode(olive.org_id)]);
     const { rows } = await db.query(
-      "select m.role from public.organization_members m join public.users u on u.id = m.user_id where u.clerk_id = $1",
+      "select m.role from public.organization_members m join public.users u on u.id = m.user_id where u.auth_id = $1",
       [SAM]
     );
     expect(rows[0].role).toBe("admin");
@@ -189,22 +199,22 @@ describe("shared cart", () => {
     expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 2 });
   });
 
-  it("shows teammates names but never their email or Clerk id", async () => {
+  it("shows teammates names but never their email or auth id", async () => {
     await expect(asUser(db, SAM, "select first_name from public.users")).resolves.toBeDefined();
     await expect(asUser(db, SAM, "select email from public.users")).rejects.toThrow(/permission denied/);
-    await expect(asUser(db, SAM, "select clerk_id from public.users")).rejects.toThrow(/permission denied/);
+    await expect(asUser(db, SAM, "select auth_id from public.users")).rejects.toThrow(/permission denied/);
   });
 
   it("lets only team members use the team's presence channel", async () => {
     // Announce and read back as each caller, then roll back so no row stays.
-    async function presence(clerkId: string | null) {
+    async function presence(authId: string | null) {
       const topic = `team:${teamId}`;
       await db.query("begin");
       try {
-        await db.query(clerkId ? "set local role authenticated" : "set local role anon");
-        if (clerkId) {
+        await db.query(authId ? "set local role authenticated" : "set local role anon");
+        if (authId) {
           await db.query("select set_config('request.jwt.claims', $1, true)", [
-            JSON.stringify({ sub: clerkId, role: "authenticated" }),
+            JSON.stringify({ sub: authId, role: "authenticated" }),
           ]);
         }
         await db.query("select set_config('realtime.topic', $1, true)", [topic]);
@@ -235,7 +245,7 @@ describe("shared cart", () => {
 
   it("names people without a name by their email, minus any +tag", async () => {
     const { rows } = await db.query(
-      "select public.provision_user('user_noname', 'nia+clerk_test@example.com', '', '') as result"
+      "select public.provision_user('user_noname', 'nia+demo@example.com', '', '') as result"
     );
     const { rows: named } = await db.query(
       "select u.first_name, o.name from public.users u join public.organization_members m on m.user_id = u.id join public.organizations o on o.id = m.organization_id where o.id = $1",
@@ -476,10 +486,10 @@ describe("checkout", () => {
     const started = await rpc(db, SAM, "start_checkout");
     expect(await rpc(db, ALEX, "cancel_checkout", [started.order_id])).toMatchObject({ ok: true });
     const { rows } = await db.query(
-      "select o.status, u.clerk_id from public.orders o join public.users u on u.id = o.cancelled_by where o.id = $1",
+      "select o.status, u.auth_id from public.orders o join public.users u on u.id = o.cancelled_by where o.id = $1",
       [started.order_id]
     );
-    expect(rows[0]).toEqual({ status: "cancelled", clerk_id: ALEX });
+    expect(rows[0]).toEqual({ status: "cancelled", auth_id: ALEX });
     expect(await cartContents(db, teamId)).toEqual({ "Classic Cola": 1 });
 
     const again = await rpc(db, ALEX, "start_checkout");

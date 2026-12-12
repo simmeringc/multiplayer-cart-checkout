@@ -344,7 +344,7 @@ export type Database = {
       };
       users: {
         Row: {
-          clerk_id: string;
+          auth_id: string;
           created_at: string;
           email: string | null;
           first_name: string | null;
@@ -354,7 +354,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          clerk_id: string;
+          auth_id: string;
           created_at?: string;
           email?: string | null;
           first_name?: string | null;
@@ -363,7 +363,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
-          clerk_id?: string;
+          auth_id?: string;
           created_at?: string;
           email?: string | null;
           first_name?: string | null;
@@ -392,13 +392,17 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: string;
       };
+      current_team: {
+        Args: Record<PropertyKey, never>;
+        Returns: { user_id: string; organization_id: string; role: "admin" | "member" }[];
+      };
       current_org_id: { Args: Record<PropertyKey, never>; Returns: string };
       get_checkout_status: { Args: Record<PropertyKey, never>; Returns: Json };
       get_invite: { Args: { p_invite_code: string }; Returns: Json };
       join_team: { Args: { p_invite_code: string }; Returns: Json };
       provision_user: {
         Args: {
-          p_clerk_id: string;
+          p_auth_id: string;
           p_email: string;
           p_first_name: string;
           p_last_name: string;

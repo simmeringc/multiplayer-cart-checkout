@@ -33,27 +33,27 @@ export async function resetData(db: Client) {
   await db.query("update public.products set active = true");
 }
 
-export async function provision(db: Client, clerkId: string, firstName: string) {
+export async function provision(db: Client, authId: string, firstName: string) {
   const { rows } = await db.query(
     "select public.provision_user($1, $2, $3, 'Demo') as result",
-    [clerkId, `${firstName.toLowerCase()}@example.com`, firstName]
+    [authId, `${firstName.toLowerCase()}@example.com`, firstName]
   );
   return rows[0].result as { user_id: string; org_id: string; role: string };
 }
 
-/** Runs `sql` in its own transaction as the given Clerk user (or anon). */
+/** Runs `sql` in its own transaction as the given Supabase user (or anon). */
 export async function asUser<T = RpcResult>(
   db: Client,
-  clerkId: string | null,
+  authId: string | null,
   sql: string,
   params: unknown[] = []
 ): Promise<T> {
   await db.query("begin");
   try {
-    if (clerkId) {
+    if (authId) {
       await db.query("set local role authenticated");
       await db.query("select set_config('request.jwt.claims', $1, true)", [
-        JSON.stringify({ sub: clerkId, role: "authenticated" }),
+        JSON.stringify({ sub: authId, role: "authenticated" }),
       ]);
     } else {
       await db.query("set local role anon");
@@ -67,9 +67,9 @@ export async function asUser<T = RpcResult>(
   }
 }
 
-export function rpc(db: Client, clerkId: string | null, fn: string, args: unknown[] = []) {
+export function rpc(db: Client, authId: string | null, fn: string, args: unknown[] = []) {
   const placeholders = args.map((_, i) => `$${i + 1}`).join(", ");
-  return asUser<RpcResult>(db, clerkId, `select public.${fn}(${placeholders})`, args);
+  return asUser<RpcResult>(db, authId, `select public.${fn}(${placeholders})`, args);
 }
 
 export async function productId(db: Client, name: string): Promise<string> {

@@ -1,6 +1,4 @@
-import { localDemo } from "@/lib/supabase/demo";
 import { getTeamContext } from "@/lib/team/context";
-import { ClerkProvider, Show } from "@clerk/nextjs";
 import { Providers } from "@/components/providers";
 import { Navbar } from "@/components/layout/navbar";
 import { Toaster } from "@/components/ui/sonner";
@@ -14,34 +12,15 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const content = (
-    <Providers>
-      {localDemo ? (
-        (await getTeamContext()) && <Navbar />
-      ) : (
-        <Show when="signed-in">
-          <Navbar />
-        </Show>
-      )}
-      {children}
-      <Toaster />
-    </Providers>
-  );
+  const team = await getTeamContext();
   return (
     <html lang="en">
       <body>
-        {localDemo ? (
-          content
-        ) : (
-          <ClerkProvider
-            localization={{
-              signIn: { start: { title: "Sign in" } },
-              signUp: { start: { title: "Create your account" } },
-            }}
-          >
-            {content}
-          </ClerkProvider>
-        )}
+        <Providers>
+          {team && <Navbar />}
+          {children}
+          <Toaster />
+        </Providers>
       </body>
     </html>
   );
