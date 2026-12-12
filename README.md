@@ -34,13 +34,13 @@ If Alex pays, one coffee stays in the team cart. If Alex cancels, all three stay
 
 ## Checkout flow
 
-**Check out** creates a snapshot of the live cart’s items, quantities and prices.
-The shopper has five minutes to review it. Teammates can keep editing the cart without changing the order.
+When you select **Check out**, you have five minutes to review a snapshot of the cart’s items,
+quantities and prices. Other people can keep editing the live cart without changing your order.
 
-![Check out creates a snapshot. Cancellation or timeout returns the shopper to the live cart with every edit intact. Payment subtracts purchased quantities and shows teammates what was removed.](docs/checkout-flow.svg)
+![You review a checkout snapshot. If you cancel or time runs out, you see how the live cart differs from that snapshot. If you pay, you get a receipt and others viewing the cart see what payment removed.](docs/checkout-flow.svg?v=2)
 
-- **Cancel or timeout.** The shopper sees each change and who edited the item. Selecting **Check out** again creates a fresh snapshot from the current cart.
-- **Confirm and pay.** Teammates see who paid and three counts per item — **Before**, **Removed** and **Left**. These counts stay fixed as the team keeps shopping.
+- **If you cancel or time runs out**, the cart keeps all additions, removals and quantity changes. You can compare the live cart with your snapshot and see who edited each changed item. Select **Check out** again for a fresh snapshot.
+- **If you pay**, you get a receipt. Others viewing the cart see who paid and three counts per affected item — **Before**, **Removed** and **Left**. Later edits don’t change those counts.
 
 Choose **View checkout snapshot** on either notice to see the original items, quantities and prices.
 You can also find the snapshot in **Orders** after you dismiss the notice.

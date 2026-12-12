@@ -1,39 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="888" height="392" viewBox="0 0 888 392" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="888" height="422" viewBox="0 0 888 422" role="img" aria-labelledby="title desc">
   <title id="title">Shared cart checkout</title>
-  <desc id="desc">Check out creates a snapshot while the team keeps editing the live cart. Cancelling or timing out returns the shopper to the cart with all edits intact. Payment subtracts the purchased quantities and shows teammates what was removed.</desc>
-  <rect width="888" height="392" rx="12" fill="#345571"/>
+  <desc id="desc">You review a snapshot while others can edit the live cart. If checkout ends without payment, you see how the live cart differs from your snapshot. If you pay, you get a receipt. Others viewing the cart see what your payment removed and what remained.</desc>
+  <rect width="888" height="422" rx="12" fill="#345571"/>
   <g fill="none" stroke="#d5e6f4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
     <!-- Live cart to checkout to snapshot -->
-    <path d="M260 76H310m-9-9 9 9-9 9 M470 76H520m-9-9 9 9-9 9"/>
+    <path d="M260 76H289m-9-9 9 9-9 9 M491 76H520m-9-9 9 9-9 9"/>
     <!-- The two ways review can end -->
     <path d="M665 124V181 M665 156H254V181"/>
     <path d="M254 217V248m-9-9 9 9 9-9 M665 217V248m-9-9 9 9 9-9"/>
     <!-- Return to the same live cart -->
-    <path d="M68 312H28V76H58m-9-9 9 9-9 9"/>
+    <path d="M68 327H28V76H58m-9-9 9 9-9 9"/>
   </g>
   <g font-family="Arial, sans-serif" text-anchor="middle" fill="#172f45" font-size="22" font-weight="bold">
     <rect x="68" y="28" width="192" height="96" rx="8" fill="#fff"/>
     <text x="164" y="84">Live team cart</text>
-    <rect x="320" y="46" width="150" height="60" rx="30" fill="#ffcb66"/>
-    <text x="395" y="84" font-size="25">Check out</text>
+    <rect x="299" y="46" width="192" height="60" rx="30" fill="#ffcb66"/>
+    <text x="395" y="84" font-size="25">You check out</text>
     <rect x="530" y="28" width="332" height="96" rx="8" fill="#fff"/>
-    <text x="696" y="69">Shopper reviews a snapshot</text>
-    <text x="696" y="99" font-size="19" font-weight="normal">The live cart stays editable</text>
+    <text x="696" y="69">You review a snapshot</text>
+    <text x="696" y="99" font-size="19" font-weight="normal">Others can still edit the live cart</text>
 
     <g fill="#fff">
-      <text x="254" y="206">Cancel or timeout</text>
-      <text x="665" y="206">Confirm and pay</text>
+      <text x="254" y="206">You cancel or time runs out</text>
+      <text x="665" y="206">You confirm and pay</text>
     </g>
 
-    <rect x="68" y="258" width="372" height="108" rx="8" fill="#fff"/>
-    <text x="254" y="294">Return to the live cart</text>
-    <rect x="468" y="258" width="394" height="108" rx="8" fill="#fff"/>
-    <text x="665" y="294">Subtract purchased quantities</text>
+    <rect x="68" y="258" width="372" height="138" rx="8" fill="#fff"/>
+    <text x="254" y="294">You return to the live cart</text>
+    <rect x="468" y="258" width="394" height="138" rx="8" fill="#fff"/>
+    <text x="665" y="294">You get a receipt</text>
     <g font-size="20" font-weight="normal">
-      <text x="254" y="324">All edits stay in the cart</text>
-      <text x="254" y="348">Shopper sees what changed</text>
-      <text x="665" y="324">Shopper gets a receipt</text>
-      <text x="665" y="348">Teammates see what was removed</text>
+      <text x="254" y="325">You see items added or removed</text>
+      <text x="254" y="351">and changes to quantities and prices</text>
+      <text x="254" y="377">since you started checkout.</text>
+      <text x="665" y="325">The cart subtracts what you bought.</text>
+      <text x="665" y="351">Others viewing the cart see</text>
+      <text x="665" y="377">quantities before and after payment.</text>
     </g>
   </g>
 </svg>
